@@ -12,7 +12,7 @@ import Sticker from "@/pages/sticker";
 import Login from "@/pages/login";
 import CustomerPortal from "@/pages/customer-portal";
 
-function AdminRouter() {
+function AdminRoutes() {
   return (
     <Layout>
       <Switch>
@@ -37,8 +37,8 @@ function Router() {
       {/* Customer Portal Route (No Sidebar Layout) */}
       <Route path="/customer/portal" component={CustomerPortal} />
 
-      {/* Admin Routes (Wrapped in Layout) */}
-      <Route path="/:rest*" component={AdminRouter} />
+      {/* Admin Routes (Catch-all for everything else) */}
+      <Route component={AdminRoutes} />
     </Switch>
   );
 }
