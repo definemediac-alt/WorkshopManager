@@ -1,13 +1,25 @@
 
+export interface Vehicle {
+  id: string;
+  make: string;
+  model: string;
+  year: string;
+  plate: string;
+  color: string;
+}
+
 export interface Customer {
   id: string;
   name: string;
   phone: string;
-  vehicle: string;
+  // Deprecating single vehicle fields in favor of vehicles array, but keeping for backward compat if needed temporarily
+  vehicle: string; 
   plate: string;
+  vehicles: Vehicle[]; // New: Multiple vehicles support
   lastVisit: string;
   status: "Active" | "Pending" | "Completed";
   credentials?: { username: string; pin: string }; 
+  currentJobStatus?: "Checked In" | "Work In Progress" | "Job Done" | "Delivered"; // New: Job Status
 }
 
 export interface InspectionItem {
@@ -43,9 +55,14 @@ export const customers: Customer[] = [
     name: "Farrukh Farid", 
     phone: "+92 300 1234567", 
     vehicle: "Toyota Corolla", 
-    plate: "ABC-123", 
+    plate: "ABC-123",
+    vehicles: [
+      { id: "V001", make: "Toyota", model: "Corolla Altis", year: "2022", plate: "ABC-123", color: "White" },
+      { id: "V002", make: "Honda", model: "City", year: "2020", plate: "XYZ-999", color: "Black" }
+    ],
     lastVisit: "2023-11-15", 
     status: "Active",
+    currentJobStatus: "Work In Progress",
     credentials: { username: "farrukh123", pin: "1122" }
   },
   { 
@@ -54,8 +71,12 @@ export const customers: Customer[] = [
     phone: "+92 321 7654321", 
     vehicle: "Honda Civic", 
     plate: "XYZ-789", 
+    vehicles: [
+      { id: "V003", make: "Honda", model: "Civic RS", year: "2023", plate: "XYZ-789", color: "Silver" }
+    ],
     lastVisit: "2023-10-20", 
     status: "Completed",
+    currentJobStatus: "Job Done",
     credentials: { username: "ahmed789", pin: "3344" }
   },
   { 
@@ -64,6 +85,9 @@ export const customers: Customer[] = [
     phone: "+92 333 5555555", 
     vehicle: "Suzuki Swift", 
     plate: "LEA-456", 
+    vehicles: [
+      { id: "V004", make: "Suzuki", model: "Swift DLX", year: "2021", plate: "LEA-456", color: "Red" }
+    ],
     lastVisit: "2023-12-01", 
     status: "Pending",
     credentials: { username: "sarah456", pin: "5566" }
