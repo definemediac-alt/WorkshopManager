@@ -104,7 +104,29 @@ export const inspectionCategories = [
       "Belts (Timing/Serpentine)", 
       "Engine Mounts",
       "Spark Plugs / Ignition",
-      "Air Filter Condition"
+      "Air Filter Condition",
+      "Engine Cover (Present/Missing)",
+      "Engine Sound / Noise"
+    ]
+  },
+  {
+    name: "Electrical & Wiring (Detailed)",
+    items: [
+      "Instrument Cluster / Meter",
+      "Check Engine Light Status",
+      "ECU / Computer Wiring Harness",
+      "Fuse Box & Relays (Missing/Burnt)",
+      "Battery Health & Terminals",
+      "Alternator Charging & Belts",
+      "Self-Starter Motor",
+      "Loose / Hanging Wires (Engine Bay)",
+      "Headlights (High/Low Beam)",
+      "Tail Lights & Brake Lights",
+      "Indicators / Turn Signals",
+      "Fog Lights",
+      "Horn Functionality",
+      "Power Window Switches",
+      "Side Mirror Motors"
     ]
   },
   {
@@ -116,7 +138,8 @@ export const inspectionCategories = [
       "Ball Joints", 
       "Tie Rod Ends",
       "Power Steering Fluid",
-      "Wheel Bearings"
+      "Wheel Bearings",
+      "Axle Boots (Torn/Leaking)"
     ]
   },
   {
@@ -126,21 +149,11 @@ export const inspectionCategories = [
       "Rear Brake Pads/Shoes", 
       "Brake Discs/Rotors", 
       "Brake Fluid Level",
+      "ABS System Check",
       "Tire Tread Depth",
       "Tire Pressure (All 4 + Spare)",
-      "Handbrake Adjustment"
-    ]
-  },
-  {
-    name: "Electrical & Wiring",
-    items: [
-      "Battery Health & Terminals", 
-      "Alternator Charging", 
-      "Headlights (High/Low)", 
-      "Tail Lights & Indicators", 
-      "Wiring Harness Check",
-      "Fuse Box Inspection",
-      "Self-Starter Motor"
+      "Handbrake Adjustment",
+      "Wheel Nuts (Missing/Loose)"
     ]
   },
   {
@@ -150,8 +163,10 @@ export const inspectionCategories = [
       "Windshield & Wipers", 
       "Bumper Alignment", 
       "Door Locks & Hinges", 
-      "Side Mirrors",
-      "Undercarriage / Rust"
+      "Side Mirrors (Glass)",
+      "Undercarriage / Rust",
+      "Logos / Monograms (Missing)",
+      "Mud Flaps"
     ]
   },
   {
@@ -160,9 +175,11 @@ export const inspectionCategories = [
       "AC Cooling Performance", 
       "Heater Function", 
       "Cabin Air Filter", 
-      "Dashboard Warning Lights", 
-      "Power Windows", 
-      "Upholstery / Seats"
+      "Dashboard Condition (Cracks/Damage)",
+      "Upholstery / Seats",
+      "Floor Mats",
+      "Sun Visors",
+      "Audio / Infotainment System"
     ]
   }
 ];
