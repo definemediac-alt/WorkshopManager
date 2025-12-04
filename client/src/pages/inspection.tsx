@@ -16,6 +16,7 @@ export default function Inspection() {
   const [inspectionData, setInspectionData] = useState<Record<string, number>>({});
   const [inspectionImages, setInspectionImages] = useState<Record<string, string[]>>({}); // Mock image storage
   const [inspectionMode, setInspectionMode] = useState<"before" | "after">("before");
+  const [othersText, setOthersText] = useState<Record<string, string>>({}); // Store custom text for "Others" fields
 
   const handleSliderChange = (id: string, value: number[]) => {
     setInspectionData(prev => ({ ...prev, [id]: value[0] }));
@@ -148,6 +149,7 @@ export default function Inspection() {
                   const itemId = `${category.name}-${item}`;
                   const val = inspectionData[itemId] ?? 100;
                   const images = inspectionImages[itemId] || [];
+                  const isOthers = item === "Others";
                   
                   return (
                     <div key={i} className="p-6 hover:bg-secondary/5 transition-colors">
@@ -155,7 +157,16 @@ export default function Inspection() {
                         {/* Label Section */}
                         <div className="lg:col-span-4">
                           <Label className="text-base font-medium block mb-1">{item}</Label>
-                          <p className="text-xs text-muted-foreground">Inspect for wear, damage, or leaks.</p>
+                          {isOthers ? (
+                             <Input 
+                               placeholder="Specify other issues..." 
+                               value={othersText[itemId] || ""}
+                               onChange={(e) => setOthersText(prev => ({...prev, [itemId]: e.target.value}))}
+                               className="mt-2 bg-background"
+                             />
+                          ) : (
+                             <p className="text-xs text-muted-foreground">Inspect for wear, damage, or leaks.</p>
+                          )}
                         </div>
 
                         {/* Controls Section */}

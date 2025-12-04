@@ -96,7 +96,7 @@ export const customers: Customer[] = [
 
 export const inspectionCategories = [
   {
-    name: "Engine & Mechanical",
+    name: "Engine / Mechanical / Hybrid",
     items: [
       "Engine Oil Level & Condition", 
       "Coolant Level & Leaks", 
@@ -106,17 +106,22 @@ export const inspectionCategories = [
       "Spark Plugs / Ignition",
       "Air Filter Condition",
       "Engine Cover (Present/Missing)",
-      "Engine Sound / Noise"
+      "Engine Sound / Noise",
+      "Hybrid Battery Health (SoC)",
+      "Inverter Coolant Level",
+      "Hybrid Fan Cleaning Status",
+      "Regenerative Braking System",
+      "Others"
     ]
   },
   {
     name: "Electrical & Wiring (Detailed)",
     items: [
+      "Battery Health (12V) & Terminals",
       "Instrument Cluster / Meter",
       "Check Engine Light Status",
       "ECU / Computer Wiring Harness",
       "Fuse Box & Relays (Missing/Burnt)",
-      "Battery Health & Terminals",
       "Alternator Charging & Belts",
       "Self-Starter Motor",
       "Loose / Hanging Wires (Engine Bay)",
@@ -126,7 +131,8 @@ export const inspectionCategories = [
       "Fog Lights",
       "Horn Functionality",
       "Power Window Switches",
-      "Side Mirror Motors"
+      "Side Mirror Motors",
+      "Others"
     ]
   },
   {
@@ -139,7 +145,8 @@ export const inspectionCategories = [
       "Tie Rod Ends",
       "Power Steering Fluid",
       "Wheel Bearings",
-      "Axle Boots (Torn/Leaking)"
+      "Axle Boots (Torn/Leaking)",
+      "Others"
     ]
   },
   {
@@ -153,7 +160,8 @@ export const inspectionCategories = [
       "Tire Tread Depth",
       "Tire Pressure (All 4 + Spare)",
       "Handbrake Adjustment",
-      "Wheel Nuts (Missing/Loose)"
+      "Wheel Nuts (Missing/Loose)",
+      "Others"
     ]
   },
   {
@@ -166,7 +174,8 @@ export const inspectionCategories = [
       "Side Mirrors (Glass)",
       "Undercarriage / Rust",
       "Logos / Monograms (Missing)",
-      "Mud Flaps"
+      "Mud Flaps",
+      "Others"
     ]
   },
   {
@@ -179,7 +188,8 @@ export const inspectionCategories = [
       "Upholstery / Seats",
       "Floor Mats",
       "Sun Visors",
-      "Audio / Infotainment System"
+      "Audio / Infotainment System",
+      "Others"
     ]
   }
 ];
