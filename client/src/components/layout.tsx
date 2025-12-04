@@ -1,0 +1,108 @@
+import { useState } from "react";
+import { Link, useLocation } from "wouter";
+import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  const [open, setOpen] = useState(false);
+
+  const navItems = [
+    { icon: LayoutDashboard, label: "Dashboard", href: "/" },
+    { icon: ClipboardCheck, label: "Inspections", href: "/inspections" },
+    { icon: FileText, label: "Quotations", href: "/quotations" },
+    { icon: Users, label: "Customers", href: "/customers" },
+    { icon: QrCode, label: "Sticker Gen", href: "/sticker" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
+      {/* Mobile Header */}
+      <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-50">
+        <div className="flex items-center gap-2">
+          <img src={logo} alt="AutoTech Logo" className="h-8 w-8 rounded-md" />
+          <span className="font-display font-bold text-lg tracking-wider">AUTOTECH</span>
+        </div>
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon">
+              <Menu className="h-6 w-6" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="bg-card border-r border-border p-0">
+            <div className="p-6 flex items-center gap-3 border-b border-border">
+              <img src={logo} alt="AutoTech Logo" className="h-10 w-10 rounded-md" />
+              <span className="font-display font-bold text-xl tracking-wider text-primary">AUTOTECH</span>
+            </div>
+            <nav className="flex flex-col p-4 gap-2">
+              {navItems.map((item) => (
+                <Link key={item.href} href={item.href}>
+                  <div
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-3 rounded-md transition-all cursor-pointer",
+                      location === item.href
+                        ? "bg-primary text-primary-foreground shadow-[0_0_15px_rgba(14,165,233,0.3)]"
+                        : "hover:bg-secondary/50 text-muted-foreground hover:text-foreground"
+                    )}
+                    onClick={() => setOpen(false)}
+                  >
+                    <item.icon className="h-5 w-5" />
+                    <span className="font-medium">{item.label}</span>
+                  </div>
+                </Link>
+              ))}
+            </nav>
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card/30 h-screen sticky top-0">
+        <div className="p-6 flex items-center gap-3 border-b border-border">
+          <img src={logo} alt="AutoTech Logo" className="h-10 w-10 rounded-md shadow-lg" />
+          <div>
+            <h1 className="font-display font-bold text-xl tracking-wider text-primary leading-none">AUTOTECH</h1>
+            <p className="text-xs text-muted-foreground font-sans">Workshop Manager</p>
+          </div>
+        </div>
+        <nav className="flex-1 p-4 gap-2 flex flex-col">
+          {navItems.map((item) => (
+            <Link key={item.href} href={item.href}>
+              <div
+                className={cn(
+                  "flex items-center gap-3 px-4 py-3 rounded-md transition-all cursor-pointer group relative overflow-hidden",
+                  location === item.href
+                    ? "bg-primary text-primary-foreground shadow-[0_0_20px_rgba(14,165,233,0.3)]"
+                    : "hover:bg-secondary/50 text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <item.icon className="h-5 w-5 z-10" />
+                <span className="font-medium z-10">{item.label}</span>
+                {location === item.href && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent w-1/2 skew-x-12 animate-shimmer" />
+                )}
+              </div>
+            </Link>
+          ))}
+        </nav>
+        <div className="p-4 border-t border-border">
+          <div className="bg-secondary/30 rounded-lg p-3 text-xs text-muted-foreground text-center">
+            v1.0.0 • PWA Ready
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 overflow-y-auto">
+        <div className="max-w-5xl mx-auto p-4 md:p-8 pb-24 md:pb-8">
+          {children}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Nav (Optional, sticking to sidebar/hamburger for now as it's more "Pro" app feel, but bottom nav is good for PWA. Let's add a simple one for quick actions maybe? No, let's stick to clean hamburger for max screen space on forms) */}
+    </div>
+  );
+}
