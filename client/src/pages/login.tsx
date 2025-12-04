@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ShieldCheck, User, Wrench } from "lucide-react";
+import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+
+export default function Login() {
+  const [location, setLocation] = useLocation();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [userType, setUserType] = useState<"admin" | "customer">("admin");
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (userType === "admin") {
+      // Mock admin login
+      setLocation("/");
+    } else {
+      // Mock customer login - in a real app we'd validate against DB
+      // For demo, any input redirects to customer portal if simulating customer
+      setLocation("/customer/portal");
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background relative overflow-hidden">
+      {/* Background Elements */}
+      <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none">
+        <div className="absolute top-10 left-10 w-96 h-96 bg-primary rounded-full blur-[100px]"></div>
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-accent rounded-full blur-[100px]"></div>
+      </div>
+
+      <Card className="w-full max-w-md border-border/50 bg-card/80 backdrop-blur-xl shadow-2xl z-10">
+        <CardHeader className="text-center space-y-4 pb-2">
+          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-2">
+             <img src={logo} alt="Logo" className="w-10 h-10" />
+          </div>
+          <CardTitle className="text-3xl font-display font-bold tracking-wider">AUTOTECH</CardTitle>
+          <CardDescription>Workshop Management System</CardDescription>
+        </CardHeader>
+        <CardContent className="p-6 pt-2">
+          <Tabs defaultValue="admin" className="w-full" onValueChange={(v) => setUserType(v as any)}>
+            <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsTrigger value="admin" className="flex gap-2 items-center">
+                <Wrench className="h-4 w-4" /> Staff Login
+              </TabsTrigger>
+              <TabsTrigger value="customer" className="flex gap-2 items-center">
+                <User className="h-4 w-4" /> Customer
+              </TabsTrigger>
+            </TabsList>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username">{userType === "admin" ? "Staff ID" : "Customer ID / Mobile"}</Label>
+                <Input 
+                  id="username" 
+                  placeholder={userType === "admin" ? "admin" : "e.g. C001 or 0300..."} 
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="bg-secondary/30"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">{userType === "admin" ? "Password" : "Access PIN"}</Label>
+                <Input 
+                  id="password" 
+                  type="password" 
+                  placeholder="••••••" 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="bg-secondary/30"
+                />
+              </div>
+              
+              <Button type="submit" className="w-full font-bold mt-4 h-11 text-lg">
+                {userType === "admin" ? "Enter Workshop" : "View My Vehicle"}
+              </Button>
+
+              {userType === "customer" && (
+                <div className="text-center text-xs text-muted-foreground mt-4">
+                  <p>Don't have a PIN? Check your latest invoice or sticker QR code.</p>
+                </div>
+              )}
+            </form>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

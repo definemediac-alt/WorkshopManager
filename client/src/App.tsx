@@ -9,8 +9,10 @@ import Inspection from "@/pages/inspection";
 import Quotation from "@/pages/quotation";
 import Customers from "@/pages/customers";
 import Sticker from "@/pages/sticker";
+import Login from "@/pages/login";
+import CustomerPortal from "@/pages/customer-portal";
 
-function Router() {
+function AdminRouter() {
   return (
     <Layout>
       <Switch>
@@ -19,9 +21,25 @@ function Router() {
         <Route path="/quotations" component={Quotation} />
         <Route path="/customers" component={Customers} />
         <Route path="/sticker" component={Sticker} />
+        {/* Default catch-all within admin layout */}
         <Route component={NotFound} />
       </Switch>
     </Layout>
+  );
+}
+
+function Router() {
+  return (
+    <Switch>
+      {/* Public / Auth Routes */}
+      <Route path="/login" component={Login} />
+      
+      {/* Customer Portal Route (No Sidebar Layout) */}
+      <Route path="/customer/portal" component={CustomerPortal} />
+
+      {/* Admin Routes (Wrapped in Layout) */}
+      <Route path="/:rest*" component={AdminRouter} />
+    </Switch>
   );
 }
 
