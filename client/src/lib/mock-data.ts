@@ -7,7 +7,7 @@ export interface Customer {
   plate: string;
   lastVisit: string;
   status: "Active" | "Pending" | "Completed";
-  credentials?: { username: string; pin: string }; // Added mock credentials
+  credentials?: { username: string; pin: string }; 
 }
 
 export interface InspectionItem {
@@ -17,7 +17,24 @@ export interface InspectionItem {
   status: "Good" | "Fair" | "Critical";
   percentage: number;
   notes?: string;
-  images?: string[]; // Added support for images
+  images?: string[];
+}
+
+export interface InvoiceItem {
+  id: string;
+  desc: string;
+  qty: number;
+  price: number;
+  type: "part" | "labor";
+}
+
+export interface Invoice {
+  id: string;
+  customerId: string;
+  date: string;
+  status: "Paid" | "Pending";
+  items: InvoiceItem[];
+  total: number;
 }
 
 export const customers: Customer[] = [
@@ -130,6 +147,32 @@ export const mockInspections: Record<string, InspectionItem[]> = {
   "C001": [
     { id: "1", category: "Engine & Mechanical", name: "Engine Oil Level & Condition", status: "Good", percentage: 90, images: [] },
     { id: "2", category: "Engine & Mechanical", name: "Coolant Level & Leaks", status: "Fair", percentage: 60, images: [] },
-    { id: "3", category: "Brakes & Tires", name: "Front Brake Pads", status: "Critical", percentage: 20, notes: "Needs immediate replacement", images: [] },
+    { id: "3", category: "Brakes & Tires", name: "Front Brake Pads", status: "Critical", percentage: 20, notes: "Needs immediate replacement", images: ["https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&q=80&w=200&h=200"] },
   ]
 };
+
+export const mockInvoices: Invoice[] = [
+  {
+    id: "INV-1024",
+    customerId: "C001",
+    date: "2023-12-04",
+    status: "Paid",
+    total: 15000,
+    items: [
+      { id: "1", desc: "Engine Oil (4L) - Synthetic", qty: 1, price: 8500, type: "part" },
+      { id: "2", desc: "Oil Filter - Genuine", qty: 1, price: 1500, type: "part" },
+      { id: "3", desc: "Brake Pads Replacement", qty: 1, price: 2500, type: "labor" },
+      { id: "4", desc: "General Service Charges", qty: 1, price: 2500, type: "labor" }
+    ]
+  },
+  {
+    id: "INV-1023",
+    customerId: "C002",
+    date: "2023-11-20",
+    status: "Paid",
+    total: 3500,
+    items: [
+      { id: "1", desc: "Car Wash & Detailing", qty: 1, price: 3500, type: "labor" }
+    ]
+  }
+];

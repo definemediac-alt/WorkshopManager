@@ -7,6 +7,7 @@ import Layout from "@/components/layout";
 import Dashboard from "@/pages/dashboard";
 import Inspection from "@/pages/inspection";
 import Quotation from "@/pages/quotation";
+import Invoices from "@/pages/invoices";
 import Customers from "@/pages/customers";
 import Sticker from "@/pages/sticker";
 import Login from "@/pages/login";
@@ -19,6 +20,7 @@ function AdminRoutes() {
         <Route path="/" component={Dashboard} />
         <Route path="/inspections" component={Inspection} />
         <Route path="/quotations" component={Quotation} />
+        <Route path="/invoices" component={Invoices} />
         <Route path="/customers" component={Customers} />
         <Route path="/sticker" component={Sticker} />
         {/* Default catch-all within admin layout */}

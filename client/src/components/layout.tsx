@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X } from "lucide-react";
+import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -13,7 +13,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/" },
     { icon: ClipboardCheck, label: "Inspections", href: "/inspections" },
-    { icon: FileText, label: "Quotations", href: "/quotations" },
+    { icon: FileText, label: "Estimates", href: "/quotations" }, // Renamed Quotations to Estimates to differentiate
+    { icon: Receipt, label: "Invoices", href: "/invoices" }, // Added Invoices
     { icon: Users, label: "Customers", href: "/customers" },
     { icon: QrCode, label: "Sticker Gen", href: "/sticker" },
   ];
@@ -101,8 +102,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-
-      {/* Mobile Bottom Nav (Optional, sticking to sidebar/hamburger for now as it's more "Pro" app feel, but bottom nav is good for PWA. Let's add a simple one for quick actions maybe? No, let's stick to clean hamburger for max screen space on forms) */}
     </div>
   );
 }
