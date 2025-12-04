@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Activity, Wrench, CheckCircle, Clock, AlertTriangle, QrCode, Search, ArrowRight, Send } from "lucide-react";
+import { Activity, Wrench, CheckCircle, Clock, AlertTriangle, QrCode, Search, ArrowRight, Send, History } from "lucide-react";
 import { Link } from "wouter";
 import { customers, Customer } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
@@ -97,6 +97,13 @@ export default function Dashboard() {
                    <span className="sr-only">Close</span>
                    &times;
                 </Button>
+             </div>
+             <div className="mt-4 flex gap-2">
+                <Link href={`/customers?id=${activeCustomer.id}`}>
+                   <Button variant="outline" size="sm" className="gap-2 w-full sm:w-auto">
+                      <History className="h-4 w-4" /> View Full History
+                   </Button>
+                </Link>
              </div>
           </CardHeader>
           <CardContent className="p-6">

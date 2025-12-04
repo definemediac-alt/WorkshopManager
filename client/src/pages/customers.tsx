@@ -1,15 +1,27 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { customers } from "@/lib/mock-data";
-import { Search, MessageCircle, Calendar, History, User, Car } from "lucide-react";
+import { Search, MessageCircle, Calendar, History, User, Car, FileText, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export default function Customers() {
+  const [location, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+
+  // Auto-open customer if ID is in URL query
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    if (id) {
+      const found = customers.find(c => c.id === id);
+      if (found) setSelectedCustomer(found);
+    }
+  }, []);
 
   const filtered = customers.filter(c => 
     c.name.toLowerCase().includes(search.toLowerCase()) || 
@@ -93,12 +105,19 @@ export default function Customers() {
                  <h4 className="font-display text-lg mb-3 flex items-center gap-2"><History className="h-4 w-4" /> Service History</h4>
                  <div className="border rounded-lg divide-y">
                     {[1, 2].map((i) => (
-                      <div key={i} className="p-3 flex justify-between items-center hover:bg-secondary/10">
+                      <div key={i} className="p-3 flex justify-between items-center hover:bg-secondary/10 group/item">
                         <div>
                            <p className="font-medium">Full Inspection & Oil Change</p>
-                           <p className="text-xs text-muted-foreground">Dec {10 - i}, 2023</p>
+                           <p className="text-xs text-muted-foreground">Dec {10 - i}, 2023 • Invoice #102{i}</p>
                         </div>
-                        <Button variant="ghost" size="sm">View Report</Button>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="gap-2 text-primary"
+                          onClick={() => setLocation(`/invoices?id=INV-102${3+i}`)} // Mock link to invoice
+                        >
+                          View Report <ChevronRight className="h-4 w-4" />
+                        </Button>
                       </div>
                     ))}
                  </div>

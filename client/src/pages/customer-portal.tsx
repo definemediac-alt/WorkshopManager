@@ -89,11 +89,35 @@ export default function CustomerPortal() {
                       </div>
                     ))}
                   </div>
-                  <Button className="w-full mt-4" variant="outline">
-                    <Download className="h-4 w-4 mr-2" /> Download Full PDF Report
-                  </Button>
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <Button variant="outline" className="w-full">
+                       <FileText className="h-4 w-4 mr-2" /> View Full Report
+                    </Button>
+                    <Button className="w-full" variant="secondary">
+                      <Download className="h-4 w-4 mr-2" /> Download PDF
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
+
+              {/* History Section */}
+              <h3 className="text-lg font-display font-bold mt-4">Previous Reports</h3>
+              <div className="space-y-2">
+                 {[1, 2].map((i) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-card border border-border/50 rounded-lg">
+                       <div className="flex items-center gap-3">
+                          <div className="bg-secondary/30 p-2 rounded">
+                             <FileText className="h-4 w-4 text-muted-foreground" />
+                          </div>
+                          <div>
+                             <p className="font-medium text-sm">General Inspection</p>
+                             <p className="text-xs text-muted-foreground">Oct {20 - i}, 2023</p>
+                          </div>
+                       </div>
+                       <Button variant="ghost" size="sm">View</Button>
+                    </div>
+                 ))}
+              </div>
             </div>
           </TabsContent>
 
