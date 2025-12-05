@@ -525,4 +525,87 @@ export const api = {
         body: JSON.stringify(data),
       }),
   },
+
+  qrProfiles: {
+    getProfile: (customerId: string): Promise<{
+      id: string;
+      customerId: string;
+      publicId: string;
+      qrToken: string;
+      isActive: boolean;
+      publicAccessEnabled: boolean;
+      totalScans: number;
+      lastScannedAt: string | null;
+    }> => fetchAPI(`/customers/${customerId}/qr-profile`),
+
+    updateProfile: (customerId: string, data: {
+      publicAccessEnabled?: boolean;
+      isActive?: boolean;
+    }): Promise<any> => fetchAPI(`/customers/${customerId}/qr-profile`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
+    regenerateToken: (customerId: string): Promise<any> =>
+      fetchAPI(`/customers/${customerId}/qr-profile/regenerate`, {
+        method: "POST",
+      }),
+  },
+
+  publicVerify: {
+    getVehicleData: (qrToken: string, vehicleId?: string): Promise<{
+      customer: { name: string; publicId: string };
+      vehicles: Array<{
+        id: string;
+        make: string;
+        model: string;
+        year: number;
+        plate: string;
+        color: string;
+        lastService?: { date: string; description: string; status: string };
+        pendingWork?: Array<{ description: string; priority: string }>;
+        currentStatus?: string;
+        latestInspection?: { date: string; overallScore: number; type: string };
+      }>;
+    }> => fetchAPI(`/public/verify/${qrToken}${vehicleId ? `?vehicleId=${vehicleId}` : ''}`),
+
+    getInspection: (qrToken: string, vehicleId: string): Promise<{
+      id: string;
+      type: string;
+      date: string;
+      data: Record<string, number>;
+      vehicle: {
+        make: string;
+        model: string;
+        year: number;
+        plate: string;
+      };
+    }> => fetchAPI(`/public/verify/${qrToken}/inspection/${vehicleId}`),
+
+    requestCertificate: (qrToken: string, data: {
+      vehicleId: string;
+      requesterName?: string;
+      requesterPhone?: string;
+      requesterEmail?: string;
+      purpose?: string;
+    }): Promise<{
+      success: boolean;
+      requestId: string;
+      message: string;
+    }> => fetchAPI(`/public/verify/${qrToken}/request-certificate`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  },
+
+  vehicleAccessRequests: {
+    getAll: (): Promise<any[]> => fetchAPI("/vehicle-access-requests"),
+    getPendingCount: (): Promise<{ count: number }> => 
+      fetchAPI("/vehicle-access-requests/pending/count"),
+    update: (id: string, data: { status: string; adminNotes?: string }): Promise<any> =>
+      fetchAPI(`/vehicle-access-requests/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+  },
 };

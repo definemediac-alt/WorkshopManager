@@ -21,6 +21,7 @@ import RemindersPage from "@/pages/reminders";
 import InquiriesPage from "@/pages/inquiries";
 import LoyaltyPage from "@/pages/loyalty";
 import CareTipsPage from "@/pages/care-tips";
+import PublicVerify from "@/pages/public-verify";
 
 function AdminRoutes() {
   return (
@@ -53,6 +54,10 @@ function Router() {
     <Switch>
       {/* Public / Auth Routes */}
       <Route path="/login" component={Login} />
+      
+      {/* Public Vehicle Verification (QR Code Access - No Auth Required) */}
+      <Route path="/verify/:qrToken" component={PublicVerify} />
+      <Route path="/verify/:qrToken/:vehicleId" component={PublicVerify} />
       
       {/* Customer Portal Route (No Sidebar Layout) */}
       <Route path="/customer/portal" component={CustomerPortal} />
