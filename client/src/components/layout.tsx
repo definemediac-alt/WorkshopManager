@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench, Database, Bell, MessageSquare, Volume2, VolumeX, Gift } from "lucide-react";
+import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench, Database, Bell, MessageSquare, Volume2, VolumeX, Gift, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -9,14 +9,15 @@ import { LanguageToggle } from "@/components/language-toggle";
 import { useTranslation } from "react-i18next";
 import { workshopConfig } from "@/lib/workshop-config";
 import { useNotifications } from "@/hooks/use-notifications";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
 
   const { data: authData } = useQuery({
     queryKey: ["auth"],
@@ -26,6 +27,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const userId = authData?.user?.id || "";
   const userName = authData?.user?.username || "Admin";
+
+  const handleLogout = async () => {
+    try {
+      await api.auth.logout();
+      queryClient.clear();
+      setLocation("/login");
+    } catch (error) {
+      console.error("Logout failed:", error);
+      setLocation("/login");
+    }
+  };
 
   const { isConnected, notifications } = useNotifications({
     userType: "staff",
@@ -106,6 +118,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   </div>
                 </Link>
               ))}
+              <div className="border-t border-border mt-4 pt-4">
+                <Button
+                  variant="ghost"
+                  className="w-full flex items-center gap-3 px-4 py-3 text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                  onClick={() => { setOpen(false); handleLogout(); }}
+                  data-testid="button-logout-mobile"
+                >
+                  <LogOut className="h-5 w-5" />
+                  <span className="font-medium">{t('common.logout')}</span>
+                </Button>
+              </div>
             </nav>
           </SheetContent>
           </Sheet>
@@ -164,6 +187,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Button>
             <LanguageToggle />
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 text-red-500 hover:text-red-400 hover:bg-red-500/10"
+            data-testid="button-logout-desktop"
+          >
+            <LogOut className="h-4 w-4" />
+            <span className="text-xs">{t('common.logout')}</span>
+          </Button>
           <div className="bg-secondary/30 rounded-lg p-3 text-xs text-muted-foreground text-center">
             v{workshopConfig.version} • PWA Ready
           </div>
