@@ -98,6 +98,12 @@ export default function CustomerPortal() {
     enabled: !!customerId,
   });
 
+  const { data: qrProfileData } = useQuery({
+    queryKey: ["customer-qr-profile", customerId],
+    queryFn: () => api.qrProfiles.getProfile(customerId!),
+    enabled: !!customerId,
+  });
+
   const conditionComparison = conditionData ? compareInspections(
     conditionData.currentInspection?.data as Record<string, number> || null,
     conditionData.currentInspection?.createdAt || "",
@@ -473,7 +479,7 @@ export default function CustomerPortal() {
         </Card>
 
         <Tabs defaultValue="vehicles" className="w-full">
-          <TabsList className="w-full grid grid-cols-4 mb-4">
+          <TabsList className="w-full grid grid-cols-5 mb-4">
             <TabsTrigger value="vehicles" className="text-xs md:text-sm">
               <Car className="h-4 w-4 md:me-1" />
               <span className="hidden md:inline">{t('nav.vehicles')}</span>
@@ -485,6 +491,10 @@ export default function CustomerPortal() {
             <TabsTrigger value="invoices" className="text-xs md:text-sm">
               <Receipt className="h-4 w-4 md:me-1" />
               <span className="hidden md:inline">{t('nav.invoices')}</span>
+            </TabsTrigger>
+            <TabsTrigger value="qr" className="text-xs md:text-sm">
+              <QrCode className="h-4 w-4 md:me-1" />
+              <span className="hidden md:inline">QR</span>
             </TabsTrigger>
             <TabsTrigger value="alerts" className="text-xs md:text-sm">
               <Bell className="h-4 w-4 md:me-1" />
@@ -682,6 +692,122 @@ export default function CustomerPortal() {
                 </div>
               </>
             )}
+          </TabsContent>
+
+          <TabsContent value="qr" className="space-y-4">
+            <Card className="border-primary/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2">
+                  <QrCode className="h-5 w-5 text-primary" />
+                  {t('publicVerify.yourQRCode')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  {t('publicVerify.qrDescription')}
+                </p>
+                
+                {qrProfileData && (
+                  <div className="flex flex-col md:flex-row gap-6 items-center">
+                    <div className="bg-white p-4 rounded-lg shadow-lg">
+                      <QRCodeSVG 
+                        value={`${window.location.origin}/verify/${qrProfileData.qrToken}`}
+                        size={180}
+                        level="H"
+                        includeMargin
+                      />
+                    </div>
+                    
+                    <div className="flex-1 space-y-4 w-full">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="p-3 bg-secondary/20 rounded-lg text-center">
+                          <p className="text-xs text-muted-foreground">{t('publicVerify.publicId')}</p>
+                          <p className="font-mono font-bold text-primary">{qrProfileData.publicId}</p>
+                        </div>
+                        <div className="p-3 bg-secondary/20 rounded-lg text-center">
+                          <p className="text-xs text-muted-foreground">{t('publicVerify.totalScans')}</p>
+                          <p className="font-bold text-lg">{qrProfileData.totalScans}</p>
+                        </div>
+                      </div>
+                      
+                      {qrProfileData.lastScannedAt && (
+                        <div className="p-3 bg-secondary/20 rounded-lg">
+                          <p className="text-xs text-muted-foreground">{t('publicVerify.lastScanned')}</p>
+                          <p className="font-medium">{new Date(qrProfileData.lastScannedAt).toLocaleString()}</p>
+                        </div>
+                      )}
+                      
+                      <div className="flex gap-2">
+                        <Button 
+                          className="flex-1" 
+                          variant="outline"
+                          onClick={() => {
+                            navigator.clipboard.writeText(`${window.location.origin}/verify/${qrProfileData.qrToken}`);
+                            toast({
+                              title: t('qrProfile.linkCopied'),
+                            });
+                          }}
+                        >
+                          <Copy className="h-4 w-4 me-2" />
+                          {t('qrProfile.copyLink')}
+                        </Button>
+                        <Button 
+                          className="flex-1"
+                          onClick={() => {
+                            if (navigator.share) {
+                              navigator.share({
+                                title: `${authData?.customer?.name} - Vehicle Profile`,
+                                text: 'View my verified vehicle service history',
+                                url: `${window.location.origin}/verify/${qrProfileData.qrToken}`
+                              });
+                            }
+                          }}
+                        >
+                          <Share2 className="h-4 w-4 me-2" />
+                          {t('publicVerify.shareQR')}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                
+                <div className="pt-4 border-t border-border">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium">{t('publicVerify.publicAccess')}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {qrProfileData?.publicAccessEnabled 
+                          ? t('publicVerify.publicAccessEnabled')
+                          : t('publicVerify.publicAccessDisabled')
+                        }
+                      </p>
+                    </div>
+                    <Badge className={qrProfileData?.publicAccessEnabled ? "bg-green-500" : "bg-muted"}>
+                      {qrProfileData?.publicAccessEnabled ? t('portal.subscribed') : t('careTips.inactive')}
+                    </Badge>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-muted/30">
+              <CardContent className="p-4">
+                <h4 className="font-bold mb-2">{t('publicVerify.getCertificate')}</h4>
+                <p className="text-sm text-muted-foreground mb-3">
+                  {t('publicVerify.certificateDescription')}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  When someone scans your QR code, they can:
+                </p>
+                <ul className="text-xs text-muted-foreground mt-2 space-y-1 list-disc list-inside">
+                  <li>View last completed service</li>
+                  <li>See pending work recommendations</li>
+                  <li>Check vehicle current status</li>
+                  <li>View inspection health score</li>
+                  <li>Request validation certificate</li>
+                </ul>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="alerts" className="space-y-4">
