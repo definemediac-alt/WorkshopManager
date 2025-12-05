@@ -34,7 +34,9 @@
     "print": "پرنٹ",
     "share": "شیئر",
     "copy": "کاپی",
-    "copied": "کاپی ہو گیا!"
+    "copied": "کاپی ہو گیا!",
+    "soundOn": "آواز آن",
+    "soundOff": "آواز آف"
   },
   "nav": {
     "dashboard": "ڈیش بورڈ",

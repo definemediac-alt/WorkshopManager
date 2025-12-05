@@ -34,7 +34,9 @@
     "print": "Print",
     "share": "Share",
     "copy": "Copy",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "soundOn": "Sound On",
+    "soundOff": "Sound Off"
   },
   "nav": {
     "dashboard": "Dashboard",

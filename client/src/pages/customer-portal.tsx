@@ -13,7 +13,7 @@ import {
   FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, 
   ChevronRight, Bell, User, Phone, Mail, Calendar, Wrench, 
   ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode, Share2, Copy, ExternalLink,
-  ShieldCheck, Send
+  ShieldCheck, Send, Volume2, VolumeX
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
@@ -23,6 +23,8 @@ import { api } from "@/lib/api";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslation } from "react-i18next";
 import { LanguageToggle } from "@/components/language-toggle";
+import { useNotifications } from "@/hooks/use-notifications";
+import { cn } from "@/lib/utils";
 import type { Job, Invoice, Vehicle, Inspection } from "@shared/schema";
 
 export default function CustomerPortal() {
@@ -34,6 +36,7 @@ export default function CustomerPortal() {
   const [certRequestDialogOpen, setCertRequestDialogOpen] = useState(false);
   const [certRequestVehicleId, setCertRequestVehicleId] = useState<string>("");
   const [certRequestSubmitted, setCertRequestSubmitted] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const { toast } = useToast();
   const { t } = useTranslation();
   
@@ -128,6 +131,13 @@ export default function CustomerPortal() {
   const unpaidInvoices = invoices.filter(i => i.status === "Unpaid");
   const totalSpent = invoices.filter(i => i.status === "Paid").reduce((sum, inv) => sum + inv.amount, 0);
 
+  const { isConnected } = useNotifications({
+    userType: "customer",
+    userId: customer.id,
+    userName: customer.name,
+    enabled: notificationsEnabled
+  });
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "Checked In": return "bg-blue-500";
@@ -158,6 +168,22 @@ export default function CustomerPortal() {
           <span className="font-display font-bold text-lg text-primary">{workshopConfig.name}</span>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setNotificationsEnabled(!notificationsEnabled)}
+            className="relative"
+            data-testid="toggle-notifications-customer"
+          >
+            {notificationsEnabled ? (
+              <Volume2 className={cn("h-5 w-5", isConnected ? "text-green-500" : "text-muted-foreground")} />
+            ) : (
+              <VolumeX className="h-5 w-5 text-muted-foreground" />
+            )}
+            {isConnected && notificationsEnabled && (
+              <span className="absolute top-1 right-1 h-2 w-2 bg-green-500 rounded-full animate-pulse" />
+            )}
+          </Button>
           <LanguageToggle />
           <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
             <DialogTrigger asChild>

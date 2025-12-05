@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench, Database, Bell, MessageSquare } from "lucide-react";
+import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench, Database, Bell, MessageSquare, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -8,11 +8,31 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useTranslation } from "react-i18next";
 import { workshopConfig } from "@/lib/workshop-config";
+import { useNotifications } from "@/hooks/use-notifications";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const { t } = useTranslation();
+
+  const { data: authData } = useQuery({
+    queryKey: ["auth"],
+    queryFn: api.auth.getMe,
+    retry: false,
+  });
+
+  const userId = authData?.user?.id || "";
+  const userName = authData?.user?.username || "Admin";
+
+  const { isConnected, notifications } = useNotifications({
+    userType: "staff",
+    userId,
+    userName,
+    enabled: notificationsEnabled && !!userId
+  });
 
   const navItems = [
     { icon: LayoutDashboard, labelKey: "nav.dashboard", href: "/" },
@@ -39,6 +59,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <span className="font-display font-bold text-lg tracking-wider">{workshopConfig.name}</span>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setNotificationsEnabled(!notificationsEnabled)}
+            className="relative"
+            data-testid="toggle-notifications-mobile"
+          >
+            {notificationsEnabled ? (
+              <Volume2 className={cn("h-5 w-5", isConnected ? "text-green-500" : "text-muted-foreground")} />
+            ) : (
+              <VolumeX className="h-5 w-5 text-muted-foreground" />
+            )}
+            {isConnected && notificationsEnabled && (
+              <span className="absolute top-1 right-1 h-2 w-2 bg-green-500 rounded-full animate-pulse" />
+            )}
+          </Button>
           <LanguageToggle />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
@@ -106,7 +142,24 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </nav>
         </ScrollArea>
         <div className="p-4 border-t border-border space-y-3">
-          <div className="flex justify-center">
+          <div className="flex justify-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setNotificationsEnabled(!notificationsEnabled)}
+              className="relative gap-2"
+              data-testid="toggle-notifications-desktop"
+            >
+              {notificationsEnabled ? (
+                <Volume2 className={cn("h-4 w-4", isConnected ? "text-green-500" : "text-muted-foreground")} />
+              ) : (
+                <VolumeX className="h-4 w-4 text-muted-foreground" />
+              )}
+              <span className="text-xs">{notificationsEnabled ? t('common.soundOn') : t('common.soundOff')}</span>
+              {isConnected && notificationsEnabled && (
+                <span className="absolute top-1 right-1 h-2 w-2 bg-green-500 rounded-full animate-pulse" />
+              )}
+            </Button>
             <LanguageToggle />
           </div>
           <div className="bg-secondary/30 rounded-lg p-3 text-xs text-muted-foreground text-center">
