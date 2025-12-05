@@ -274,9 +274,9 @@ export default function CustomerPortal() {
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <Badge className={`${getStatusColor(activeJob.status)} text-white border-none`}>
-                    Active Service
+                    {t('portal.activeService')}
                   </Badge>
-                  <h2 className="text-xl font-bold mt-2">Vehicle In Service</h2>
+                  <h2 className="text-xl font-bold mt-2">{t('portal.vehicleInService')}</h2>
                   <p className="text-sm text-muted-foreground">Job #{activeJob.id.slice(0, 8)}</p>
                 </div>
                 <Button 
@@ -284,19 +284,19 @@ export default function CustomerPortal() {
                   size="sm"
                   onClick={() => setSelectedJob(activeJob)}
                 >
-                  <Eye className="h-4 w-4 mr-1" /> Track
+                  <Eye className="h-4 w-4 me-1" /> {t('portal.track')}
                 </Button>
               </div>
               
               <div className="space-y-3">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Status</span>
+                  <span className="text-muted-foreground">{t('portal.serviceStatus')}</span>
                   <span className="font-bold">{activeJob.status}</span>
                 </div>
                 <Progress value={getProgressValue(activeJob.status)} className="h-3" />
                 <div className="flex gap-2 text-xs text-muted-foreground">
-                  <span>Checked In</span>
-                  <span className="ml-auto">Job Done</span>
+                  <span>{t('portal.checkedIn')}</span>
+                  <span className="ms-auto">{t('portal.jobDone')}</span>
                 </div>
               </div>
             </CardContent>
@@ -308,28 +308,28 @@ export default function CustomerPortal() {
             <CardContent className="p-4 text-center">
               <Car className="h-6 w-6 mx-auto mb-2 text-blue-500" />
               <p className="text-2xl font-bold">{vehicles.length}</p>
-              <p className="text-xs text-muted-foreground">Vehicles</p>
+              <p className="text-xs text-muted-foreground">{t('nav.vehicles')}</p>
             </CardContent>
           </Card>
           <Card className="bg-card/50">
             <CardContent className="p-4 text-center">
               <Wrench className="h-6 w-6 mx-auto mb-2 text-amber-500" />
               <p className="text-2xl font-bold">{completedJobs}</p>
-              <p className="text-xs text-muted-foreground">Services</p>
+              <p className="text-xs text-muted-foreground">{t('portal.completedServices')}</p>
             </CardContent>
           </Card>
           <Card className="bg-card/50">
             <CardContent className="p-4 text-center">
               <Receipt className="h-6 w-6 mx-auto mb-2 text-green-500" />
               <p className="text-2xl font-bold">{invoices.length}</p>
-              <p className="text-xs text-muted-foreground">Invoices</p>
+              <p className="text-xs text-muted-foreground">{t('nav.invoices')}</p>
             </CardContent>
           </Card>
           <Card className="bg-card/50">
             <CardContent className="p-4 text-center">
               <AlertTriangle className="h-6 w-6 mx-auto mb-2 text-red-500" />
               <p className="text-2xl font-bold">{unpaidInvoices.length}</p>
-              <p className="text-xs text-muted-foreground">Pending</p>
+              <p className="text-xs text-muted-foreground">{t('portal.unpaidInvoices')}</p>
             </CardContent>
           </Card>
         </div>
@@ -342,9 +342,9 @@ export default function CustomerPortal() {
                 <ShieldCheck className="h-6 w-6 text-primary" />
               </div>
               <div className="flex-1">
-                <h3 className="font-bold text-lg">Certificate Validation</h3>
+                <h3 className="font-bold text-lg">{t('portal.certificateRequest')}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Request an official inspection certificate for your vehicle
+                  {t('portal.requestValidation')}
                 </p>
               </div>
               <Button 
@@ -359,7 +359,7 @@ export default function CustomerPortal() {
                 data-testid="request-cert-btn"
               >
                 <ShieldCheck className="h-4 w-4" />
-                Request Certificate
+                {t('portal.requestCertificate')}
               </Button>
             </div>
           </CardContent>
@@ -368,20 +368,20 @@ export default function CustomerPortal() {
         <Tabs defaultValue="vehicles" className="w-full">
           <TabsList className="w-full grid grid-cols-4 mb-4">
             <TabsTrigger value="vehicles" className="text-xs md:text-sm">
-              <Car className="h-4 w-4 md:mr-1" />
-              <span className="hidden md:inline">Vehicles</span>
+              <Car className="h-4 w-4 md:me-1" />
+              <span className="hidden md:inline">{t('nav.vehicles')}</span>
             </TabsTrigger>
             <TabsTrigger value="history" className="text-xs md:text-sm">
-              <History className="h-4 w-4 md:mr-1" />
-              <span className="hidden md:inline">History</span>
+              <History className="h-4 w-4 md:me-1" />
+              <span className="hidden md:inline">{t('portal.serviceHistory')}</span>
             </TabsTrigger>
             <TabsTrigger value="invoices" className="text-xs md:text-sm">
-              <Receipt className="h-4 w-4 md:mr-1" />
-              <span className="hidden md:inline">Invoices</span>
+              <Receipt className="h-4 w-4 md:me-1" />
+              <span className="hidden md:inline">{t('nav.invoices')}</span>
             </TabsTrigger>
             <TabsTrigger value="alerts" className="text-xs md:text-sm">
-              <Bell className="h-4 w-4 md:mr-1" />
-              <span className="hidden md:inline">Alerts</span>
+              <Bell className="h-4 w-4 md:me-1" />
+              <span className="hidden md:inline">{t('nav.reminders')}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -390,7 +390,7 @@ export default function CustomerPortal() {
               <Card className="border-dashed">
                 <CardContent className="p-8 text-center">
                   <Car className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                  <p className="text-muted-foreground">No vehicles registered yet</p>
+                  <p className="text-muted-foreground">{t('portal.noVehicles')}</p>
                 </CardContent>
               </Card>
             ) : (
@@ -435,7 +435,7 @@ export default function CustomerPortal() {
               <Card className="mt-4">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
-                    <ClipboardCheck className="h-4 w-4" /> Recent Inspections
+                    <ClipboardCheck className="h-4 w-4" /> {t('portal.recentInspections')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -464,7 +464,7 @@ export default function CustomerPortal() {
               <Card className="border-dashed">
                 <CardContent className="p-8 text-center">
                   <History className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                  <p className="text-muted-foreground">No service history yet</p>
+                  <p className="text-muted-foreground">{t('portal.noServiceHistory')}</p>
                 </CardContent>
               </Card>
             ) : (
