@@ -1901,6 +1901,44 @@ export async function registerRoutes(
     }
   });
 
+  // QR Token Validation (for admin check-in) - returns full customer and vehicle data
+  app.get("/api/qr/validate/:token", async (req, res) => {
+    try {
+      if (!req.session?.userId) {
+        return res.status(401).json({ error: "Admin authentication required" });
+      }
+
+      const { token } = req.params;
+      const profile = await storage.getCustomerQrProfileByToken(token);
+      
+      if (!profile || !profile.isActive) {
+        return res.status(404).json({ error: "Invalid or inactive QR code" });
+      }
+
+      const customer = await storage.getCustomer(profile.customerId);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+
+      const vehicles = await storage.getVehiclesByCustomer(customer.id);
+      
+      // Increment scan count
+      await storage.incrementQrScans(customer.id);
+
+      res.json({
+        customer,
+        vehicles,
+        profile: {
+          id: profile.id,
+          publicId: profile.publicId,
+          isActive: profile.isActive,
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to validate QR token" });
+    }
+  });
+
   // ============================================
   // Public Vehicle Verification Routes (No Auth Required)
   // ============================================

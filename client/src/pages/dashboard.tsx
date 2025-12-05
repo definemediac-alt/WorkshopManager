@@ -41,6 +41,35 @@ export default function Dashboard() {
 
   const handleScan = async () => {
     try {
+      // First try to search by QR token
+      if (scannedId.length === 32 || scannedId.includes('/verify/')) {
+        // Extract QR token if it's a full URL
+        const qrToken = scannedId.includes('/verify/') 
+          ? scannedId.split('/verify/')[1].split('/')[0]
+          : scannedId;
+        
+        try {
+          const qrResult = await api.qrProfiles.validateToken(qrToken);
+          if (qrResult && qrResult.customer) {
+            setActiveCustomer(qrResult.customer);
+            setActiveVehicles(qrResult.vehicles || []);
+            if (qrResult.vehicles && qrResult.vehicles.length > 0) {
+              setSelectedVehicleId(qrResult.vehicles[0].id);
+            }
+            setScanMode(false);
+            setScannedId("");
+            toast({
+              title: t('dashboard.customerFound'),
+              description: `${qrResult.customer.name} - ${qrResult.vehicles?.length || 0} ${t('nav.vehicles')}`,
+            });
+            return;
+          }
+        } catch (qrError) {
+          // If QR lookup fails, fall through to plate search
+        }
+      }
+      
+      // Fall back to plate number search
       const result = await api.customers.searchByPlate(scannedId);
       setActiveCustomer(result.customer);
       const vehicles = await api.customers.getVehicles(result.customer.id);

@@ -550,6 +550,16 @@ export const api = {
       fetchAPI(`/customers/${customerId}/qr-profile/regenerate`, {
         method: "POST",
       }),
+    
+    validateToken: (qrToken: string): Promise<{
+      customer: Customer;
+      vehicles: Vehicle[];
+      profile: {
+        id: string;
+        publicId: string;
+        isActive: boolean;
+      };
+    }> => fetchAPI(`/qr/validate/${qrToken}`),
   },
 
   publicVerify: {
