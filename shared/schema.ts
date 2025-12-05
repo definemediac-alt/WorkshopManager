@@ -227,3 +227,32 @@ export const insertVehicleStickerSchema = createInsertSchema(vehicleStickers).om
 
 export type InsertVehicleSticker = z.infer<typeof insertVehicleStickerSchema>;
 export type VehicleSticker = typeof vehicleStickers.$inferSelect;
+
+export const serviceReminders = pgTable("service_reminders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  serviceType: text("service_type").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  priority: text("priority").notNull().default("Normal"),
+  scheduledDate: timestamp("scheduled_date").notNull(),
+  estimatedMileage: integer("estimated_mileage"),
+  lastServiceDate: timestamp("last_service_date"),
+  lastServiceMileage: integer("last_service_mileage"),
+  intervalDays: integer("interval_days"),
+  intervalMileage: integer("interval_mileage"),
+  aiReason: text("ai_reason"),
+  status: text("status").notNull().default("Pending"),
+  sentAt: timestamp("sent_at"),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertServiceReminderSchema = createInsertSchema(serviceReminders).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertServiceReminder = z.infer<typeof insertServiceReminderSchema>;
+export type ServiceReminder = typeof serviceReminders.$inferSelect;

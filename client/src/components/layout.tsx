@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench, Database } from "lucide-react";
+import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench, Database, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -21,6 +21,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { icon: Wrench, label: "Technicians", href: "/technicians" },
     { icon: Package, label: "Inventory", href: "/inventory" },
     { icon: QrCode, label: "Sticker Gen", href: "/sticker" },
+    { icon: Bell, label: "Reminders", href: "/reminders" },
     { icon: BarChart3, label: "Reports", href: "/reports" },
     { icon: Database, label: "CMS", href: "/cms" },
   ];

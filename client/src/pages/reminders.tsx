@@ -1,0 +1,508 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type { ServiceReminder, Customer, Vehicle } from "@shared/schema";
+import { format, formatDistanceToNow, isPast, isToday, addDays } from "date-fns";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { 
+  Bell, 
+  Calendar, 
+  Car, 
+  User, 
+  Clock, 
+  AlertTriangle, 
+  CheckCircle, 
+  XCircle,
+  Sparkles,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Filter,
+  Search,
+  ChevronRight,
+  Gauge,
+  Wrench,
+  MessageSquare
+} from "lucide-react";
+
+export default function RemindersPage() {
+  const queryClient = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedVehicle, setSelectedVehicle] = useState<string>("");
+  const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+
+  const { data: reminders = [], isLoading } = useQuery({
+    queryKey: ["reminders"],
+    queryFn: api.reminders.getAll,
+    refetchInterval: 30000,
+  });
+
+  const { data: customers = [] } = useQuery({
+    queryKey: ["customers"],
+    queryFn: api.customers.getAll,
+  });
+
+  const { data: vehicles = [] } = useQuery({
+    queryKey: ["all-vehicles"],
+    queryFn: api.vehicles.getAll,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => api.reminders.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      toast.success("Reminder updated");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: api.reminders.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      toast.success("Reminder deleted");
+    },
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: api.reminders.generate,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      toast.success(`Generated ${data.length} service reminders`);
+      setGenerateDialogOpen(false);
+      setSelectedVehicle("");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to generate reminders");
+    },
+  });
+
+  const filteredReminders = reminders.filter((reminder: ServiceReminder) => {
+    if (statusFilter !== "all" && reminder.status !== statusFilter) return false;
+    if (priorityFilter !== "all" && reminder.priority !== priorityFilter) return false;
+    if (searchQuery) {
+      const search = searchQuery.toLowerCase();
+      return (
+        reminder.title.toLowerCase().includes(search) ||
+        reminder.serviceType.toLowerCase().includes(search) ||
+        reminder.description?.toLowerCase().includes(search)
+      );
+    }
+    return true;
+  });
+
+  const upcomingReminders = filteredReminders.filter((r: ServiceReminder) => 
+    r.status === "Pending" && !isPast(new Date(r.scheduledDate))
+  );
+  
+  const overdueReminders = filteredReminders.filter((r: ServiceReminder) => 
+    r.status === "Pending" && isPast(new Date(r.scheduledDate)) && !isToday(new Date(r.scheduledDate))
+  );
+
+  const todayReminders = filteredReminders.filter((r: ServiceReminder) => 
+    r.status === "Pending" && isToday(new Date(r.scheduledDate))
+  );
+
+  const getCustomerName = (customerId: string) => {
+    const customer = customers.find((c: Customer) => c.id === customerId);
+    return customer?.name || "Unknown Customer";
+  };
+
+  const getVehicleInfo = (vehicleId: string) => {
+    const vehicle = vehicles.find((v: Vehicle) => v.id === vehicleId);
+    return vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model} (${vehicle.plate})` : "Unknown Vehicle";
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case "High": return "bg-red-500/20 text-red-400 border-red-500/30";
+      case "Normal": return "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      case "Low": return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+      default: return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "Pending": return <Clock className="h-4 w-4 text-amber-400" />;
+      case "Sent": return <Bell className="h-4 w-4 text-blue-400" />;
+      case "Completed": return <CheckCircle className="h-4 w-4 text-green-400" />;
+      case "Dismissed": return <XCircle className="h-4 w-4 text-gray-400" />;
+      default: return <Clock className="h-4 w-4" />;
+    }
+  };
+
+  const ReminderCard = ({ reminder }: { reminder: ServiceReminder }) => {
+    const isOverdue = isPast(new Date(reminder.scheduledDate)) && reminder.status === "Pending";
+    const isDueToday = isToday(new Date(reminder.scheduledDate));
+    
+    return (
+      <Card 
+        className={`bg-card border-border hover:border-primary/30 transition-all ${
+          isOverdue ? "border-red-500/50 animate-pulse" : 
+          isDueToday ? "border-amber-500/50" : ""
+        }`}
+        data-testid={`reminder-card-${reminder.id}`}
+      >
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex-1 space-y-3">
+              <div className="flex items-center gap-2">
+                {getStatusIcon(reminder.status)}
+                <h3 className="font-semibold text-foreground" data-testid={`reminder-title-${reminder.id}`}>{reminder.title}</h3>
+                <Badge className={getPriorityColor(reminder.priority)} variant="outline" data-testid={`reminder-priority-${reminder.id}`}>
+                  {reminder.priority}
+                </Badge>
+                {isOverdue && (
+                  <Badge className="bg-red-500/20 text-red-400 border-red-500/30" variant="outline" data-testid={`reminder-overdue-badge-${reminder.id}`}>
+                    <AlertTriangle className="h-3 w-3 mr-1" />
+                    Overdue
+                  </Badge>
+                )}
+                {isDueToday && !isOverdue && (
+                  <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30" variant="outline" data-testid={`reminder-today-badge-${reminder.id}`}>
+                    Due Today
+                  </Badge>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                <div className="flex items-center gap-1" data-testid={`reminder-service-type-${reminder.id}`}>
+                  <Wrench className="h-4 w-4" />
+                  {reminder.serviceType}
+                </div>
+                <div className="flex items-center gap-1" data-testid={`reminder-date-${reminder.id}`}>
+                  <Calendar className="h-4 w-4" />
+                  {format(new Date(reminder.scheduledDate), "MMM d, yyyy")}
+                  <span className="text-xs">
+                    ({formatDistanceToNow(new Date(reminder.scheduledDate), { addSuffix: true })})
+                  </span>
+                </div>
+                {reminder.estimatedMileage && (
+                  <div className="flex items-center gap-1" data-testid={`reminder-mileage-${reminder.id}`}>
+                    <Gauge className="h-4 w-4" />
+                    {reminder.estimatedMileage.toLocaleString()} mi
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                <div className="flex items-center gap-1" data-testid={`reminder-customer-${reminder.id}`}>
+                  <User className="h-4 w-4" />
+                  {getCustomerName(reminder.customerId)}
+                </div>
+                <div className="flex items-center gap-1" data-testid={`reminder-vehicle-${reminder.id}`}>
+                  <Car className="h-4 w-4" />
+                  {getVehicleInfo(reminder.vehicleId)}
+                </div>
+              </div>
+
+              {reminder.description && (
+                <p className="text-sm text-muted-foreground" data-testid={`reminder-description-${reminder.id}`}>{reminder.description}</p>
+              )}
+
+              {reminder.aiReason && (
+                <div className="flex items-start gap-2 p-2 bg-primary/5 rounded-lg border border-primary/20" data-testid={`reminder-ai-reason-${reminder.id}`}>
+                  <Sparkles className="h-4 w-4 text-primary mt-0.5" />
+                  <span className="text-sm text-primary">{reminder.aiReason}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {reminder.status === "Pending" && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-green-400 hover:bg-green-500/20"
+                    onClick={() => updateMutation.mutate({ id: reminder.id, data: { status: "Completed" } })}
+                    data-testid={`complete-reminder-${reminder.id}`}
+                  >
+                    <CheckCircle className="h-4 w-4 mr-1" />
+                    Complete
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-gray-400 hover:bg-gray-500/20"
+                    onClick={() => updateMutation.mutate({ id: reminder.id, data: { status: "Dismissed" } })}
+                    data-testid={`dismiss-reminder-${reminder.id}`}
+                  >
+                    <XCircle className="h-4 w-4 mr-1" />
+                    Dismiss
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-400 hover:bg-red-500/20"
+                onClick={() => {
+                  if (confirm("Delete this reminder?")) {
+                    deleteMutation.mutate(reminder.id);
+                  }
+                }}
+                data-testid={`delete-reminder-${reminder.id}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[50vh]">
+        <RefreshCw className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="reminders-page">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
+            <Bell className="h-8 w-8 text-primary" />
+            Service Reminders
+          </h1>
+          <p className="text-muted-foreground">AI-powered personalized maintenance scheduling</p>
+        </div>
+
+        <Dialog open={generateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2" data-testid="generate-reminders-btn">
+              <Sparkles className="h-4 w-4" />
+              Generate Reminders
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Generate Service Reminders
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Select a vehicle to automatically generate personalized service reminders based on:
+              </p>
+              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <li>Vehicle age and mileage</li>
+                <li>Service history analysis</li>
+                <li>Manufacturer recommendations</li>
+                <li>Hybrid/EV specific maintenance (if applicable)</li>
+              </ul>
+              
+              <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
+                <SelectTrigger data-testid="select-vehicle-generate">
+                  <SelectValue placeholder="Select a vehicle..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {vehicles.map((vehicle: Vehicle) => (
+                    <SelectItem key={vehicle.id} value={vehicle.id}>
+                      {vehicle.year} {vehicle.make} {vehicle.model} ({vehicle.plate})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button
+                className="w-full gap-2"
+                disabled={!selectedVehicle || generateMutation.isPending}
+                onClick={() => generateMutation.mutate(selectedVehicle)}
+                data-testid="confirm-generate-btn"
+              >
+                {generateMutation.isPending ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                Generate Reminders
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4" data-testid="reminders-stats">
+        <Card className="bg-red-500/10 border-red-500/30" data-testid="card-overdue-count">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="h-8 w-8 text-red-400" />
+              <div>
+                <p className="text-2xl font-bold text-red-400" data-testid="text-overdue-count">{overdueReminders.length}</p>
+                <p className="text-sm text-red-400/70">Overdue</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-amber-500/10 border-amber-500/30" data-testid="card-today-count">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <Calendar className="h-8 w-8 text-amber-400" />
+              <div>
+                <p className="text-2xl font-bold text-amber-400" data-testid="text-today-count">{todayReminders.length}</p>
+                <p className="text-sm text-amber-400/70">Due Today</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-blue-500/10 border-blue-500/30" data-testid="card-upcoming-count">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <Clock className="h-8 w-8 text-blue-400" />
+              <div>
+                <p className="text-2xl font-bold text-blue-400" data-testid="text-upcoming-count">{upcomingReminders.length}</p>
+                <p className="text-sm text-blue-400/70">Upcoming</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-green-500/10 border-green-500/30" data-testid="card-completed-count">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <CheckCircle className="h-8 w-8 text-green-400" />
+              <div>
+                <p className="text-2xl font-bold text-green-400" data-testid="text-completed-count">
+                  {filteredReminders.filter((r: ServiceReminder) => r.status === "Completed").length}
+                </p>
+                <p className="text-sm text-green-400/70">Completed</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="bg-card border-border">
+        <CardContent className="p-4">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search reminders..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+                data-testid="search-reminders"
+              />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[150px]" data-testid="filter-status">
+                <Filter className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="Pending">Pending</SelectItem>
+                <SelectItem value="Sent">Sent</SelectItem>
+                <SelectItem value="Completed">Completed</SelectItem>
+                <SelectItem value="Dismissed">Dismissed</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+              <SelectTrigger className="w-[150px]" data-testid="filter-priority">
+                <Filter className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="Priority" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Priority</SelectItem>
+                <SelectItem value="High">High</SelectItem>
+                <SelectItem value="Normal">Normal</SelectItem>
+                <SelectItem value="Low">Low</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {overdueReminders.length > 0 && (
+        <div className="space-y-3" data-testid="section-overdue">
+          <h2 className="text-xl font-semibold text-red-400 flex items-center gap-2" data-testid="heading-overdue">
+            <AlertTriangle className="h-5 w-5" />
+            Overdue ({overdueReminders.length})
+          </h2>
+          <div className="space-y-3" data-testid="list-overdue">
+            {overdueReminders.map((reminder: ServiceReminder) => (
+              <ReminderCard key={reminder.id} reminder={reminder} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {todayReminders.length > 0 && (
+        <div className="space-y-3" data-testid="section-today">
+          <h2 className="text-xl font-semibold text-amber-400 flex items-center gap-2" data-testid="heading-today">
+            <Calendar className="h-5 w-5" />
+            Due Today ({todayReminders.length})
+          </h2>
+          <div className="space-y-3" data-testid="list-today">
+            {todayReminders.map((reminder: ServiceReminder) => (
+              <ReminderCard key={reminder.id} reminder={reminder} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {upcomingReminders.length > 0 && (
+        <div className="space-y-3" data-testid="section-upcoming">
+          <h2 className="text-xl font-semibold text-blue-400 flex items-center gap-2" data-testid="heading-upcoming">
+            <Clock className="h-5 w-5" />
+            Upcoming ({upcomingReminders.length})
+          </h2>
+          <div className="space-y-3" data-testid="list-upcoming">
+            {upcomingReminders.map((reminder: ServiceReminder) => (
+              <ReminderCard key={reminder.id} reminder={reminder} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {filteredReminders.filter((r: ServiceReminder) => r.status === "Completed" || r.status === "Dismissed").length > 0 && (
+        <div className="space-y-3" data-testid="section-completed">
+          <h2 className="text-xl font-semibold text-muted-foreground flex items-center gap-2" data-testid="heading-completed">
+            <CheckCircle className="h-5 w-5" />
+            Completed/Dismissed
+          </h2>
+          <div className="space-y-3" data-testid="list-completed">
+            {filteredReminders
+              .filter((r: ServiceReminder) => r.status === "Completed" || r.status === "Dismissed")
+              .map((reminder: ServiceReminder) => (
+                <ReminderCard key={reminder.id} reminder={reminder} />
+              ))}
+          </div>
+        </div>
+      )}
+
+      {filteredReminders.length === 0 && (
+        <Card className="bg-card border-border" data-testid="empty-state">
+          <CardContent className="p-12 text-center">
+            <Bell className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-foreground mb-2" data-testid="text-empty-title">No Reminders Found</h3>
+            <p className="text-muted-foreground mb-4" data-testid="text-empty-description">
+              Generate AI-powered service reminders for your vehicles to get started.
+            </p>
+            <Button onClick={() => setGenerateDialogOpen(true)} className="gap-2" data-testid="button-generate-empty">
+              <Sparkles className="h-4 w-4" />
+              Generate Reminders
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema } from "@shared/schema";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -230,6 +230,24 @@ export async function registerRoutes(
   });
 
   // Vehicle Routes
+  app.get("/api/vehicles", async (req, res) => {
+    try {
+      const vehicles = await storage.getAllVehicles();
+      res.json(vehicles);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicles" });
+    }
+  });
+
+  app.get("/api/vehicles/customer/:customerId", async (req, res) => {
+    try {
+      const vehicles = await storage.getVehiclesByCustomer(req.params.customerId);
+      res.json(vehicles);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicles" });
+    }
+  });
+
   app.get("/api/vehicles/:id", async (req, res) => {
     try {
       const vehicle = await storage.getVehicle(req.params.id);
@@ -566,6 +584,259 @@ export async function registerRoutes(
       res.json(sticker);
     } catch (error) {
       res.status(500).json({ error: "Failed to update sticker" });
+    }
+  });
+
+  // Service Reminders Routes
+  app.get("/api/reminders", async (req, res) => {
+    try {
+      const reminders = await storage.getAllServiceReminders();
+      res.json(reminders);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch reminders" });
+    }
+  });
+
+  app.get("/api/reminders/pending", async (req, res) => {
+    try {
+      const reminders = await storage.getPendingReminders();
+      res.json(reminders);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending reminders" });
+    }
+  });
+
+  app.get("/api/reminders/customer/:customerId", async (req, res) => {
+    try {
+      const reminders = await storage.getServiceRemindersByCustomer(req.params.customerId);
+      res.json(reminders);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customer reminders" });
+    }
+  });
+
+  app.get("/api/reminders/vehicle/:vehicleId", async (req, res) => {
+    try {
+      const reminders = await storage.getServiceRemindersByVehicle(req.params.vehicleId);
+      res.json(reminders);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicle reminders" });
+    }
+  });
+
+  app.post("/api/reminders", async (req, res) => {
+    try {
+      const validData = insertServiceReminderSchema.parse(req.body);
+      const reminder = await storage.createServiceReminder(validData);
+      res.status(201).json(reminder);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create reminder" });
+    }
+  });
+
+  app.post("/api/reminders/generate/:vehicleId", async (req, res) => {
+    try {
+      const vehicle = await storage.getVehicle(req.params.vehicleId);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+
+      const jobs = await storage.getJobsByVehicle(vehicle.id);
+      const inspections = await storage.getInspectionsByVehicle(vehicle.id);
+      const completedJobs = jobs.filter(j => j.status === "Job Done");
+      
+      const now = new Date();
+      const vehicleAge = now.getFullYear() - vehicle.year;
+      const currentMileage = vehicle.mileage || 0;
+
+      const calculateAverageMilesPerDay = () => {
+        if (completedJobs.length < 2) return 30;
+        
+        const sortedJobs = completedJobs.sort((a, b) => 
+          new Date(a.completionDate || a.checkInDate).getTime() - 
+          new Date(b.completionDate || b.checkInDate).getTime()
+        );
+        
+        const firstJob = sortedJobs[0];
+        const lastJob = sortedJobs[sortedJobs.length - 1];
+        const daysBetween = Math.max(1, Math.floor(
+          (new Date(lastJob.completionDate || lastJob.checkInDate).getTime() - 
+           new Date(firstJob.completionDate || firstJob.checkInDate).getTime()) / 
+          (1000 * 60 * 60 * 24)
+        ));
+        
+        return Math.max(10, Math.min(100, currentMileage / (vehicleAge * 365 || 365)));
+      };
+
+      const milesPerDay = calculateAverageMilesPerDay();
+
+      const getInspectionInsights = () => {
+        const insights: { brakeWear: boolean; tireWear: boolean; fluidLow: boolean } = {
+          brakeWear: false,
+          tireWear: false,
+          fluidLow: false
+        };
+        
+        if (inspections.length > 0) {
+          const latestInspection = inspections[0];
+          const data = latestInspection.inspectionData as any;
+          if (data?.brakes) {
+            const brakeItems = Object.values(data.brakes);
+            insights.brakeWear = brakeItems.some((item: any) => 
+              item?.condition === 'Poor' || item?.condition === 'Fair'
+            );
+          }
+          if (data?.tires) {
+            const tireItems = Object.values(data.tires);
+            insights.tireWear = tireItems.some((item: any) => 
+              item?.condition === 'Poor' || item?.condition === 'Fair'
+            );
+          }
+          if (data?.fluids) {
+            const fluidItems = Object.values(data.fluids);
+            insights.fluidLow = fluidItems.some((item: any) => 
+              item?.level === 'Low' || item?.condition === 'Poor'
+            );
+          }
+        }
+        return insights;
+      };
+
+      const inspectionInsights = getInspectionInsights();
+
+      const serviceTypes = [
+        { type: "Oil Change", intervalDays: 90, intervalMileage: 5000, basePriority: "High" },
+        { type: "Tire Rotation", intervalDays: 180, intervalMileage: 10000, basePriority: "Normal" },
+        { type: "Brake Inspection", intervalDays: 365, intervalMileage: 20000, basePriority: "High" },
+        { type: "Air Filter", intervalDays: 365, intervalMileage: 15000, basePriority: "Normal" },
+        { type: "Transmission Fluid", intervalDays: 730, intervalMileage: 50000, basePriority: "Normal" },
+        { type: "Coolant Flush", intervalDays: 730, intervalMileage: 50000, basePriority: "Normal" },
+        { type: "Spark Plugs", intervalDays: 1095, intervalMileage: 30000, basePriority: "Normal" },
+        { type: "Timing Belt", intervalDays: 1825, intervalMileage: 60000, basePriority: "High" },
+      ];
+
+      if (vehicle.isHybrid) {
+        serviceTypes.push(
+          { type: "Battery Health Check", intervalDays: 180, intervalMileage: 15000, basePriority: "High" },
+          { type: "EV System Diagnostic", intervalDays: 365, intervalMileage: 30000, basePriority: "Normal" },
+          { type: "Regenerative Brake System", intervalDays: 365, intervalMileage: 25000, basePriority: "Normal" }
+        );
+      }
+
+      const reminders = [];
+
+      for (const service of serviceTypes) {
+        let scheduledDate = new Date();
+        let priority = service.basePriority;
+        const aiReasons: string[] = [];
+
+        const relatedJob = completedJobs.find(job => 
+          job.serviceType?.toLowerCase().includes(service.type.toLowerCase()) ||
+          service.type.toLowerCase().includes(job.serviceType?.toLowerCase() || '')
+        );
+
+        let daysUntilDue = service.intervalDays;
+        let isOverdue = false;
+
+        if (relatedJob) {
+          const lastServiceDate = new Date(relatedJob.completionDate || relatedJob.checkInDate);
+          const daysSinceService = Math.floor((now.getTime() - lastServiceDate.getTime()) / (1000 * 60 * 60 * 24));
+          daysUntilDue = service.intervalDays - daysSinceService;
+          
+          if (daysUntilDue <= 0) {
+            isOverdue = true;
+            scheduledDate.setDate(scheduledDate.getDate() + 7);
+            priority = "High";
+            aiReasons.push(`Overdue by ${Math.abs(daysUntilDue)} days based on last ${service.type} on ${lastServiceDate.toLocaleDateString()}`);
+          } else {
+            scheduledDate.setDate(scheduledDate.getDate() + daysUntilDue);
+            aiReasons.push(`Last ${service.type} completed ${daysSinceService} days ago`);
+          }
+        } else {
+          scheduledDate.setDate(scheduledDate.getDate() + Math.min(service.intervalDays, 30));
+          aiReasons.push("No previous service record found - scheduling initial inspection");
+        }
+
+        if (vehicleAge > 10) {
+          const reduction = Math.floor(service.intervalDays * 0.3);
+          scheduledDate.setDate(scheduledDate.getDate() - reduction);
+          priority = "High";
+          aiReasons.push(`Vehicle is ${vehicleAge} years old - 30% shorter interval recommended`);
+        } else if (vehicleAge > 5) {
+          const reduction = Math.floor(service.intervalDays * 0.15);
+          scheduledDate.setDate(scheduledDate.getDate() - reduction);
+          aiReasons.push(`Vehicle is ${vehicleAge} years old - 15% shorter interval applied`);
+        }
+
+        if (currentMileage > 150000) {
+          priority = "High";
+          aiReasons.push("Very high mileage (150k+) - prioritized maintenance required");
+        } else if (currentMileage > 100000) {
+          aiReasons.push("High mileage vehicle (100k+) - increased attention recommended");
+        }
+
+        if (service.type.includes("Brake") && inspectionInsights.brakeWear) {
+          priority = "High";
+          scheduledDate = new Date();
+          scheduledDate.setDate(scheduledDate.getDate() + 14);
+          aiReasons.push("Recent inspection showed brake wear - urgent attention needed");
+        }
+        if (service.type.includes("Tire") && inspectionInsights.tireWear) {
+          priority = "High";
+          scheduledDate = new Date();
+          scheduledDate.setDate(scheduledDate.getDate() + 14);
+          aiReasons.push("Recent inspection showed tire wear - attention needed");
+        }
+        if ((service.type.includes("Fluid") || service.type.includes("Oil") || service.type.includes("Coolant")) && inspectionInsights.fluidLow) {
+          priority = "High";
+          aiReasons.push("Recent inspection showed low fluid levels");
+        }
+
+        const daysUntilScheduled = Math.max(0, Math.floor((scheduledDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+        const estimatedMileage = currentMileage + Math.floor(daysUntilScheduled * milesPerDay);
+
+        const reminder = await storage.createServiceReminder({
+          vehicleId: vehicle.id,
+          customerId: vehicle.customerId,
+          serviceType: service.type,
+          title: `${service.type} ${isOverdue ? "(Overdue)" : "Due"}`,
+          description: `Scheduled ${service.type.toLowerCase()} for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${vehicle.plate})`,
+          priority,
+          scheduledDate,
+          estimatedMileage: estimatedMileage > 0 ? estimatedMileage : null,
+          intervalDays: service.intervalDays,
+          intervalMileage: service.intervalMileage,
+          aiReason: aiReasons.join(" | "),
+          status: "Pending",
+        });
+
+        reminders.push(reminder);
+      }
+
+      res.status(201).json(reminders);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate reminders" });
+    }
+  });
+
+  app.patch("/api/reminders/:id", async (req, res) => {
+    try {
+      const reminder = await storage.updateServiceReminder(req.params.id, req.body);
+      if (!reminder) {
+        return res.status(404).json({ error: "Reminder not found" });
+      }
+      res.json(reminder);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update reminder" });
+    }
+  });
+
+  app.delete("/api/reminders/:id", async (req, res) => {
+    try {
+      await storage.deleteServiceReminder(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete reminder" });
     }
   });
 

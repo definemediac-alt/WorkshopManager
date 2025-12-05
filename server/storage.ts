@@ -21,6 +21,8 @@ import {
   type InsertInventoryUsage,
   type VehicleSticker,
   type InsertVehicleSticker,
+  type ServiceReminder,
+  type InsertServiceReminder,
   users,
   customers,
   vehicles,
@@ -31,10 +33,11 @@ import {
   technicians,
   inventory,
   inventoryUsage,
-  vehicleStickers
+  vehicleStickers,
+  serviceReminders
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, lt, sql } from "drizzle-orm";
+import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -56,6 +59,7 @@ export interface IStorage {
   getVehicle(id: string): Promise<Vehicle | undefined>;
   getVehicleByPlate(plate: string): Promise<Vehicle | undefined>;
   getVehiclesByCustomer(customerId: string): Promise<Vehicle[]>;
+  getAllVehicles(): Promise<Vehicle[]>;
   createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
   
   getJob(id: string): Promise<Job | undefined>;
@@ -104,6 +108,15 @@ export interface IStorage {
     totalRevenue: number;
     monthlyRevenue: number;
   }>;
+
+  getServiceReminder(id: string): Promise<ServiceReminder | undefined>;
+  getServiceRemindersByVehicle(vehicleId: string): Promise<ServiceReminder[]>;
+  getServiceRemindersByCustomer(customerId: string): Promise<ServiceReminder[]>;
+  getAllServiceReminders(): Promise<ServiceReminder[]>;
+  getPendingReminders(): Promise<ServiceReminder[]>;
+  createServiceReminder(reminder: InsertServiceReminder): Promise<ServiceReminder>;
+  updateServiceReminder(id: string, data: Partial<InsertServiceReminder>): Promise<ServiceReminder | undefined>;
+  deleteServiceReminder(id: string): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -182,6 +195,10 @@ export class DbStorage implements IStorage {
 
   async getVehiclesByCustomer(customerId: string): Promise<Vehicle[]> {
     return await db.select().from(vehicles).where(eq(vehicles.customerId, customerId));
+  }
+
+  async getAllVehicles(): Promise<Vehicle[]> {
+    return await db.select().from(vehicles).orderBy(desc(vehicles.createdAt));
   }
 
   async createVehicle(insertVehicle: InsertVehicle): Promise<Vehicle> {
@@ -399,6 +416,48 @@ export class DbStorage implements IStorage {
       totalRevenue: Number(totalRevenueResult?.sum || 0),
       monthlyRevenue: Number(monthlyRevenueResult?.sum || 0),
     };
+  }
+
+  async getServiceReminder(id: string): Promise<ServiceReminder | undefined> {
+    const [reminder] = await db.select().from(serviceReminders).where(eq(serviceReminders.id, id));
+    return reminder;
+  }
+
+  async getServiceRemindersByVehicle(vehicleId: string): Promise<ServiceReminder[]> {
+    return await db.select().from(serviceReminders)
+      .where(eq(serviceReminders.vehicleId, vehicleId))
+      .orderBy(desc(serviceReminders.scheduledDate));
+  }
+
+  async getServiceRemindersByCustomer(customerId: string): Promise<ServiceReminder[]> {
+    return await db.select().from(serviceReminders)
+      .where(eq(serviceReminders.customerId, customerId))
+      .orderBy(desc(serviceReminders.scheduledDate));
+  }
+
+  async getAllServiceReminders(): Promise<ServiceReminder[]> {
+    return await db.select().from(serviceReminders)
+      .orderBy(desc(serviceReminders.scheduledDate));
+  }
+
+  async getPendingReminders(): Promise<ServiceReminder[]> {
+    return await db.select().from(serviceReminders)
+      .where(eq(serviceReminders.status, 'Pending'))
+      .orderBy(serviceReminders.scheduledDate);
+  }
+
+  async createServiceReminder(reminder: InsertServiceReminder): Promise<ServiceReminder> {
+    const [created] = await db.insert(serviceReminders).values(reminder).returning();
+    return created;
+  }
+
+  async updateServiceReminder(id: string, data: Partial<InsertServiceReminder>): Promise<ServiceReminder | undefined> {
+    const [reminder] = await db.update(serviceReminders).set(data).where(eq(serviceReminders.id, id)).returning();
+    return reminder;
+  }
+
+  async deleteServiceReminder(id: string): Promise<void> {
+    await db.delete(serviceReminders).where(eq(serviceReminders.id, id));
   }
 }
 

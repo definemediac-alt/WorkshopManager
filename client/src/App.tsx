@@ -17,6 +17,7 @@ import ServiceTimelinePage from "@/pages/service-timeline";
 import ReportsPage from "@/pages/reports";
 import TechniciansPage from "@/pages/technicians";
 import CMSPage from "@/pages/cms";
+import RemindersPage from "@/pages/reminders";
 
 function AdminRoutes() {
   return (
@@ -33,6 +34,7 @@ function AdminRoutes() {
         <Route path="/reports" component={ReportsPage} />
         <Route path="/technicians" component={TechniciansPage} />
         <Route path="/cms" component={CMSPage} />
+        <Route path="/reminders" component={RemindersPage} />
         {/* Default catch-all within admin layout */}
         <Route component={NotFound} />
       </Switch>

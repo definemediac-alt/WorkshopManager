@@ -17,6 +17,7 @@ Key features include:
 - Inventory management with low-stock alerts
 - Comprehensive reporting and analytics
 - WhatsApp integration for document sharing
+- AI-driven personalized service reminders with intelligent scheduling
 
 ## User Preferences
 
@@ -78,6 +79,7 @@ Preferred communication style: Simple, everyday language.
 - `/api/technicians/*` - Technician management and assignment
 - `/api/inventory/*` - Parts inventory and usage tracking
 - `/api/stickers/*` - QR sticker generation and validation
+- `/api/reminders/*` - AI-powered service reminders and scheduling
 
 ### Data Storage
 
@@ -95,6 +97,7 @@ Preferred communication style: Simple, everyday language.
 - `inventory` - Parts and consumables inventory
 - `inventory_usage` - Usage tracking linked to jobs
 - `vehicle_stickers` - QR sticker records with validation metadata
+- `service_reminders` - AI-generated service recommendations with scheduling data
 
 **Design Decisions:**
 - PostgreSQL chosen for ACID compliance, JSON support, and robust session storage

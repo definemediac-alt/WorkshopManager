@@ -1,4 +1,4 @@
-import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline } from "@shared/schema";
+import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline, ServiceReminder } from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -95,7 +95,12 @@ export const api = {
   },
 
   vehicles: {
+    getAll: (): Promise<Vehicle[]> => fetchAPI("/vehicles"),
+    
     getById: (id: string): Promise<Vehicle> => fetchAPI(`/vehicles/${id}`),
+    
+    getByCustomer: (customerId: string): Promise<Vehicle[]> => 
+      fetchAPI(`/vehicles/customer/${customerId}`),
     
     getInspections: (id: string): Promise<Inspection[]> => fetchAPI(`/vehicles/${id}/inspections`),
     
@@ -214,6 +219,40 @@ export const api = {
       fetchAPI(`/stickers/${id}`, {
         method: "PATCH",
         body: JSON.stringify(data),
+      }),
+  },
+
+  reminders: {
+    getAll: (): Promise<ServiceReminder[]> => fetchAPI("/reminders"),
+    
+    getPending: (): Promise<ServiceReminder[]> => fetchAPI("/reminders/pending"),
+    
+    getByCustomer: (customerId: string): Promise<ServiceReminder[]> =>
+      fetchAPI(`/reminders/customer/${customerId}`),
+    
+    getByVehicle: (vehicleId: string): Promise<ServiceReminder[]> =>
+      fetchAPI(`/reminders/vehicle/${vehicleId}`),
+    
+    generate: (vehicleId: string): Promise<ServiceReminder[]> =>
+      fetchAPI(`/reminders/generate/${vehicleId}`, {
+        method: "POST",
+      }),
+    
+    create: (data: any): Promise<ServiceReminder> =>
+      fetchAPI("/reminders", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<ServiceReminder> =>
+      fetchAPI(`/reminders/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    
+    delete: (id: string): Promise<{ success: boolean }> =>
+      fetchAPI(`/reminders/${id}`, {
+        method: "DELETE",
       }),
   },
 };
