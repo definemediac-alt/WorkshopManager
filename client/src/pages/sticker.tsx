@@ -72,10 +72,11 @@ export default function Sticker() {
                   </div>
 
                   <div className="bg-black text-white w-[120px] flex flex-col items-center justify-center p-2 z-10 relative">
-                     <div className="bg-white p-1 rounded mb-1">
-                       <QRCodeSVG value={`vehicle:${customer.plate}`} size={60} />
+                     <p className="text-[8px] uppercase font-bold mb-1">Maintenance History</p>
+                     <div className="bg-white p-1 rounded">
+                       <QRCodeSVG value={`vehicle:${customer.plate}`} size={55} />
                      </div>
-                     <p className="text-[10px] font-mono">{customer.plate}</p>
+                     <p className="text-[10px] font-mono font-bold mt-1">{customer.plate}</p>
                   </div>
 
                   {/* Watermark effect */}
