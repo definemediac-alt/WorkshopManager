@@ -113,6 +113,13 @@ export default function CustomerPortal() {
     conditionData.previousInspection?.type || ""
   ) : null;
 
+  const { isConnected } = useNotifications({
+    userType: "customer",
+    userId: customerId || "",
+    userName: authData?.customer?.name || "",
+    enabled: notificationsEnabled && !!customerId
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => setLocation("/login"),
@@ -165,13 +172,6 @@ export default function CustomerPortal() {
   const completedJobs = jobs.filter(j => j.status === "Job Done").length;
   const unpaidInvoices = invoices.filter(i => i.status === "Unpaid");
   const totalSpent = invoices.filter(i => i.status === "Paid").reduce((sum, inv) => sum + inv.amount, 0);
-
-  const { isConnected } = useNotifications({
-    userType: "customer",
-    userId: customer.id,
-    userName: customer.name,
-    enabled: notificationsEnabled
-  });
 
   const getStatusColor = (status: string) => {
     switch (status) {
