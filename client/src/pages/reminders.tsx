@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { ServiceReminder, Customer, Vehicle } from "@shared/schema";
+import type { ServiceReminder, Customer, Vehicle, JobFollowup } from "@shared/schema";
 import { format, formatDistanceToNow, isPast, isToday, addDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { 
   Bell, 
@@ -28,7 +29,11 @@ import {
   ChevronRight,
   Gauge,
   Wrench,
-  MessageSquare
+  MessageSquare,
+  MessageCircle,
+  Send,
+  ExternalLink,
+  ClipboardList
 } from "lucide-react";
 
 export default function RemindersPage() {
@@ -81,6 +86,51 @@ export default function RemindersPage() {
     },
     onError: (error: any) => {
       toast.error(error.message || "Failed to generate reminders");
+    },
+  });
+
+  const { data: followups = [] } = useQuery({
+    queryKey: ["followups"],
+    queryFn: api.followups.getAll,
+  });
+
+  const sendWhatsAppMutation = useMutation({
+    mutationFn: api.reminders.sendWhatsApp,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      toast.success("WhatsApp message ready to send");
+      window.open(data.whatsappLink, "_blank");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to prepare WhatsApp message");
+    },
+  });
+
+  const generateFromFollowupsMutation = useMutation({
+    mutationFn: api.followups.generateReminders,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["reminders"] });
+      queryClient.invalidateQueries({ queryKey: ["followups"] });
+      toast.success(`Generated ${data.count} reminders from followups`);
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to generate reminders from followups");
+    },
+  });
+
+  const completeFollowupMutation = useMutation({
+    mutationFn: api.followups.complete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["followups"] });
+      toast.success("Followup marked as complete");
+    },
+  });
+
+  const deleteFollowupMutation = useMutation({
+    mutationFn: api.followups.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["followups"] });
+      toast.success("Followup deleted");
     },
   });
 
@@ -214,11 +264,40 @@ export default function RemindersPage() {
                   <span className="text-sm text-primary">{reminder.aiReason}</span>
                 </div>
               )}
+
+              {reminder.whatsappStatus && reminder.whatsappStatus !== "Not Sent" && (
+                <div className="flex items-center gap-2 text-sm" data-testid={`reminder-whatsapp-status-${reminder.id}`}>
+                  <MessageCircle className={`h-4 w-4 ${reminder.whatsappStatus === "Sent" ? "text-green-400" : "text-amber-400"}`} />
+                  <span className={reminder.whatsappStatus === "Sent" ? "text-green-400" : "text-amber-400"}>
+                    WhatsApp: {reminder.whatsappStatus}
+                    {reminder.whatsappSentAt && ` - ${format(new Date(reminder.whatsappSentAt), "MMM d, h:mm a")}`}
+                  </span>
+                </div>
+              )}
+
+              {reminder.followupId && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid={`reminder-followup-source-${reminder.id}`}>
+                  <ClipboardList className="h-3 w-3" />
+                  <span>Auto-generated from followup</span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-2">
               {reminder.status === "Pending" && (
                 <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-green-500 hover:bg-green-500/20 border-green-500/30"
+                    onClick={() => sendWhatsAppMutation.mutate(reminder.id)}
+                    disabled={sendWhatsAppMutation.isPending}
+                    data-testid={`whatsapp-reminder-${reminder.id}`}
+                  >
+                    <MessageCircle className="h-4 w-4 mr-1" />
+                    WhatsApp
+                    {reminder.whatsappStatus === "Sent" && <CheckCircle className="h-3 w-3 ml-1 text-green-400" />}
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"
@@ -280,14 +359,29 @@ export default function RemindersPage() {
           <p className="text-muted-foreground">AI-powered personalized maintenance scheduling</p>
         </div>
 
-        <Dialog open={generateDialogOpen} onOpenChange={setGenerateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="generate-reminders-btn">
-              <Sparkles className="h-4 w-4" />
-              Generate Reminders
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="bg-card border-border">
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            className="gap-2"
+            onClick={() => generateFromFollowupsMutation.mutate()}
+            disabled={generateFromFollowupsMutation.isPending}
+            data-testid="generate-from-followups-btn"
+          >
+            {generateFromFollowupsMutation.isPending ? (
+              <RefreshCw className="h-4 w-4 animate-spin" />
+            ) : (
+              <ClipboardList className="h-4 w-4" />
+            )}
+            From Followups
+          </Button>
+          <Dialog open={generateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="generate-reminders-btn">
+                <Sparkles className="h-4 w-4" />
+                Generate Reminders
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="bg-card border-border">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-primary" />
@@ -334,6 +428,7 @@ export default function RemindersPage() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4" data-testid="reminders-stats">

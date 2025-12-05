@@ -1,4 +1,4 @@
-import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline, ServiceReminder } from "@shared/schema";
+import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline, ServiceReminder, JobFollowup } from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -253,6 +253,70 @@ export const api = {
     delete: (id: string): Promise<{ success: boolean }> =>
       fetchAPI(`/reminders/${id}`, {
         method: "DELETE",
+      }),
+
+    // WhatsApp functionality
+    getWhatsAppPending: (): Promise<ServiceReminder[]> => 
+      fetchAPI("/reminders/whatsapp/pending"),
+    
+    sendWhatsApp: (id: string): Promise<{
+      success: boolean;
+      whatsappLink: string;
+      message: string;
+      reminder: ServiceReminder;
+    }> => fetchAPI(`/reminders/${id}/whatsapp/send`, {
+        method: "POST",
+      }),
+    
+    markWhatsAppSent: (id: string, attempts?: number): Promise<ServiceReminder> =>
+      fetchAPI(`/reminders/${id}/whatsapp/mark-sent`, {
+        method: "POST",
+        body: JSON.stringify({ attempts }),
+      }),
+  },
+
+  followups: {
+    getAll: (): Promise<JobFollowup[]> => fetchAPI("/followups"),
+    
+    getByJob: (jobId: string): Promise<JobFollowup[]> => 
+      fetchAPI(`/followups/job/${jobId}`),
+    
+    getByVehicle: (vehicleId: string): Promise<JobFollowup[]> => 
+      fetchAPI(`/followups/vehicle/${vehicleId}`),
+    
+    getByCustomer: (customerId: string): Promise<JobFollowup[]> => 
+      fetchAPI(`/followups/customer/${customerId}`),
+    
+    getDue: (): Promise<JobFollowup[]> => fetchAPI("/followups/due"),
+    
+    create: (data: any): Promise<JobFollowup> =>
+      fetchAPI("/followups", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<JobFollowup> =>
+      fetchAPI(`/followups/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    
+    delete: (id: string): Promise<{ success: boolean }> =>
+      fetchAPI(`/followups/${id}`, {
+        method: "DELETE",
+      }),
+    
+    complete: (id: string): Promise<JobFollowup> =>
+      fetchAPI(`/followups/${id}/complete`, {
+        method: "POST",
+      }),
+    
+    generateReminders: (): Promise<{
+      success: boolean;
+      count: number;
+      reminders: ServiceReminder[];
+    }> => fetchAPI("/followups/generate-reminders", {
+        method: "POST",
       }),
   },
 };
