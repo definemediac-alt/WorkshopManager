@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Search, MessageCircle, Calendar, History, User, Car, FileText, ChevronRight, QrCode, Copy, ExternalLink, RefreshCw, Plus, UserPlus } from "lucide-react";
+import { Search, MessageCircle, Calendar, History, User, Car, FileText, ChevronRight, QrCode, Copy, ExternalLink, RefreshCw, Plus, UserPlus, Trash2 } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -28,6 +30,9 @@ export default function Customers() {
   const [generatedCredentials, setGeneratedCredentials] = useState<{username: string; password: string} | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", email: "" });
   const [newVehicle, setNewVehicle] = useState({ make: "", model: "", year: "", plate: "", color: "", vin: "" });
+  const [customerVehicles, setCustomerVehicles] = useState<Array<{ make: string; model: string; year: string; plate: string; color: string; vin: string }>>([
+    { make: "", model: "", year: "", plate: "", color: "", vin: "" }
+  ]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -66,11 +71,34 @@ export default function Customers() {
   });
 
   const createCustomerMutation = useMutation({
-    mutationFn: (data: { name: string; phone: string; email?: string }) => api.customers.create(data),
+    mutationFn: async (data: { name: string; phone: string; email?: string; vehicles?: Array<{ make: string; model: string; year: number; plate: string; color?: string; vin?: string }> }) => {
+      const customer = await api.customers.create({ name: data.name, phone: data.phone, email: data.email });
+      
+      // Create vehicles if provided
+      if (data.vehicles && data.vehicles.length > 0) {
+        for (const vehicle of data.vehicles) {
+          if (vehicle.make && vehicle.model && vehicle.year && vehicle.plate) {
+            await api.vehicles.create({
+              customerId: customer.id,
+              make: vehicle.make,
+              model: vehicle.model,
+              year: vehicle.year,
+              plate: vehicle.plate,
+              color: vehicle.color || undefined,
+              vin: vehicle.vin || undefined
+            });
+          }
+        }
+      }
+      
+      return customer;
+    },
     onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ["customers"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-vehicles"] });
       setAddDialogOpen(false);
       setNewCustomer({ name: "", phone: "", email: "" });
+      setCustomerVehicles([{ make: "", model: "", year: "", plate: "", color: "", vin: "" }]);
       
       // Show generated credentials dialog
       if (response.generatedCredentials) {
@@ -319,8 +347,13 @@ export default function Customers() {
       </Dialog>
 
       {/* Add Customer Dialog */}
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
-        <DialogContent className="max-w-md">
+      <Dialog open={addDialogOpen} onOpenChange={(open) => {
+        setAddDialogOpen(open);
+        if (!open) {
+          setCustomerVehicles([{ make: "", model: "", year: "", plate: "", color: "", vin: "" }]);
+        }
+      }}>
+        <DialogContent className="max-w-2xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle className="font-display text-xl flex items-center gap-2">
               <UserPlus className="h-5 w-5 text-primary" /> 
@@ -328,51 +361,195 @@ export default function Customers() {
             </DialogTitle>
           </DialogHeader>
           
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Customer Name *</Label>
-              <Input 
-                id="name"
-                placeholder="Enter full name"
-                value={newCustomer.name}
-                onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
-                data-testid="input-customer-name"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="phone">Phone Number *</Label>
-              <Input 
-                id="phone"
-                placeholder="03XX-XXXXXXX"
-                value={newCustomer.phone}
-                onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
-                data-testid="input-customer-phone"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email (Optional)</Label>
-              <Input 
-                id="email"
-                type="email"
-                placeholder="customer@example.com"
-                value={newCustomer.email}
-                onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })}
-                data-testid="input-customer-email"
-              />
-            </div>
-
-            <div className="bg-primary/10 p-3 rounded-lg mt-4">
-              <div className="flex items-center gap-2 text-primary">
-                <QrCode className="h-4 w-4" />
-                <span className="text-sm font-medium">QR code will be generated automatically</span>
+          <ScrollArea className="max-h-[60vh] pr-4">
+            <div className="space-y-6 py-4">
+              {/* Customer Information */}
+              <div className="space-y-4">
+                <h3 className="font-semibold text-sm text-muted-foreground flex items-center gap-2">
+                  <User className="h-4 w-4" /> Customer Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Customer Name *</Label>
+                    <Input 
+                      id="name"
+                      placeholder="Enter full name"
+                      value={newCustomer.name}
+                      onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
+                      data-testid="input-customer-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number *</Label>
+                    <Input 
+                      id="phone"
+                      placeholder="03XX-XXXXXXX"
+                      value={newCustomer.phone}
+                      onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
+                      data-testid="input-customer-phone"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email (Optional)</Label>
+                  <Input 
+                    id="email"
+                    type="email"
+                    placeholder="customer@example.com"
+                    value={newCustomer.email}
+                    onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })}
+                    data-testid="input-customer-email"
+                  />
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                A unique QR code will be created for this customer that can be used to identify them and their vehicles.
-              </p>
-            </div>
-          </div>
 
-          <DialogFooter>
+              <Separator />
+
+              {/* Vehicle Information */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-sm text-muted-foreground flex items-center gap-2">
+                    <Car className="h-4 w-4" /> Vehicle Information
+                  </h3>
+                  <Badge variant="secondary" className="text-xs">
+                    {customerVehicles.length} {customerVehicles.length === 1 ? 'Vehicle' : 'Vehicles'}
+                  </Badge>
+                </div>
+
+                {customerVehicles.map((vehicle, index) => (
+                  <div key={index} className="p-4 border border-border/50 rounded-lg space-y-3 bg-secondary/10">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-primary">Vehicle {index + 1}</span>
+                      {customerVehicles.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                          onClick={() => {
+                            const updated = customerVehicles.filter((_, i) => i !== index);
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`remove-vehicle-${index}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label className="text-xs">Make *</Label>
+                        <Input 
+                          placeholder="Toyota, Honda..."
+                          value={vehicle.make}
+                          onChange={(e) => {
+                            const updated = [...customerVehicles];
+                            updated[index].make = e.target.value;
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`input-new-vehicle-make-${index}`}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-xs">Model *</Label>
+                        <Input 
+                          placeholder="Corolla, Civic..."
+                          value={vehicle.model}
+                          onChange={(e) => {
+                            const updated = [...customerVehicles];
+                            updated[index].model = e.target.value;
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`input-new-vehicle-model-${index}`}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label className="text-xs">Year *</Label>
+                        <Input 
+                          type="number"
+                          placeholder="2020"
+                          value={vehicle.year}
+                          onChange={(e) => {
+                            const updated = [...customerVehicles];
+                            updated[index].year = e.target.value;
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`input-new-vehicle-year-${index}`}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-xs">Registration Number *</Label>
+                        <Input 
+                          placeholder="ABC-1234"
+                          value={vehicle.plate}
+                          onChange={(e) => {
+                            const updated = [...customerVehicles];
+                            updated[index].plate = e.target.value;
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`input-new-vehicle-plate-${index}`}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label className="text-xs">Color (Optional)</Label>
+                        <Input 
+                          placeholder="White, Black..."
+                          value={vehicle.color}
+                          onChange={(e) => {
+                            const updated = [...customerVehicles];
+                            updated[index].color = e.target.value;
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`input-new-vehicle-color-${index}`}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-xs">VIN (Optional)</Label>
+                        <Input 
+                          placeholder="Vehicle Identification"
+                          value={vehicle.vin}
+                          onChange={(e) => {
+                            const updated = [...customerVehicles];
+                            updated[index].vin = e.target.value;
+                            setCustomerVehicles(updated);
+                          }}
+                          data-testid={`input-new-vehicle-vin-${index}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2 border-dashed"
+                  onClick={() => {
+                    setCustomerVehicles([...customerVehicles, { make: "", model: "", year: "", plate: "", color: "", vin: "" }]);
+                  }}
+                  data-testid="add-more-vehicles-btn"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add More Cars
+                </Button>
+              </div>
+
+              <div className="bg-primary/10 p-3 rounded-lg">
+                <div className="flex items-center gap-2 text-primary">
+                  <QrCode className="h-4 w-4" />
+                  <span className="text-sm font-medium">QR code will be generated automatically</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  A unique QR code will be created for this customer that can be used to identify them and all their vehicles.
+                </p>
+              </div>
+            </div>
+          </ScrollArea>
+
+          <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
               Cancel
             </Button>
@@ -382,16 +559,37 @@ export default function Customers() {
                   toast({ title: "Please fill in name and phone number", variant: "destructive" });
                   return;
                 }
+                
+                // Validate at least first vehicle has required fields
+                const firstVehicle = customerVehicles[0];
+                if (!firstVehicle.make || !firstVehicle.model || !firstVehicle.year || !firstVehicle.plate) {
+                  toast({ title: "Please fill in vehicle details (Make, Model, Year, Registration Number)", variant: "destructive" });
+                  return;
+                }
+                
+                // Filter valid vehicles and convert year to number
+                const validVehicles = customerVehicles
+                  .filter(v => v.make && v.model && v.year && v.plate)
+                  .map(v => ({
+                    make: v.make,
+                    model: v.model,
+                    year: parseInt(v.year),
+                    plate: v.plate,
+                    color: v.color || undefined,
+                    vin: v.vin || undefined
+                  }));
+                
                 createCustomerMutation.mutate({
                   name: newCustomer.name,
                   phone: newCustomer.phone,
-                  email: newCustomer.email || undefined
+                  email: newCustomer.email || undefined,
+                  vehicles: validVehicles
                 });
               }}
               disabled={createCustomerMutation.isPending}
               data-testid="submit-customer-btn"
             >
-              {createCustomerMutation.isPending ? "Creating..." : "Create Customer"}
+              {createCustomerMutation.isPending ? "Creating..." : "Create Customer & Vehicles"}
             </Button>
           </DialogFooter>
         </DialogContent>
