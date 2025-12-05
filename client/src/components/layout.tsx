@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { LanguageToggle } from "@/components/language-toggle";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -34,12 +35,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <img src={logo} alt="Newtech Autos Logo" className="h-8 w-8 rounded-md" />
           <span className="font-display font-bold text-lg tracking-wider">NEWTECH AUTOS</span>
         </div>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="h-6 w-6" />
-            </Button>
-          </SheetTrigger>
+        <div className="flex items-center gap-2">
+          <LanguageToggle />
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="h-6 w-6" />
+              </Button>
+            </SheetTrigger>
           <SheetContent side="left" className="bg-card border-r border-border p-0">
             <div className="p-6 flex items-center gap-3 border-b border-border">
               <img src={logo} alt="Newtech Autos Logo" className="h-10 w-10 rounded-md" />
@@ -64,7 +67,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
           </SheetContent>
-        </Sheet>
+          </Sheet>
+        </div>
       </div>
 
       {/* Desktop Sidebar */}

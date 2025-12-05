@@ -21,6 +21,8 @@ import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { QRCodeSVG } from "qrcode.react";
+import { useTranslation } from "react-i18next";
+import { LanguageToggle } from "@/components/language-toggle";
 import type { Job, Invoice, Vehicle, Inspection } from "@shared/schema";
 
 export default function CustomerPortal() {
@@ -33,6 +35,7 @@ export default function CustomerPortal() {
   const [certRequestVehicleId, setCertRequestVehicleId] = useState<string>("");
   const [certRequestSubmitted, setCertRequestSubmitted] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslation();
   
   const { data: authData, isLoading: authLoading } = useQuery({
     queryKey: ["auth"],
@@ -113,7 +116,7 @@ export default function CustomerPortal() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading your dashboard...</p>
+          <p className="text-muted-foreground">{t('common.loading')}</p>
         </div>
       </div>
     );
@@ -155,6 +158,7 @@ export default function CustomerPortal() {
           <span className="font-display font-bold text-lg text-primary">NEWTECH AUTOS</span>
         </div>
         <div className="flex items-center gap-2">
+          <LanguageToggle />
           <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="ghost" size="icon">
