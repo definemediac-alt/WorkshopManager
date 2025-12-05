@@ -2,31 +2,308 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { customers, mockInvoices, mockInspections } from "@/lib/mock-data";
-import { Printer, Eye, FileText, CheckCircle, Clock, QrCode, ChevronRight, ImageIcon, Wrench, Box } from "lucide-react";
+import { Printer, Eye, FileText, CheckCircle, Clock, QrCode, ChevronRight, ImageIcon, Wrench, Box, Plus, Trash2, Mic, Percent, DollarSign } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { VoiceInput } from "@/components/ui/voice-input";
+import { useTranslation } from "react-i18next";
+
+interface InvoiceItem {
+  id: number;
+  desc: string;
+  qty: number;
+  price: number;
+  type: "part" | "labor";
+}
 
 export default function Invoices() {
+  const { t } = useTranslation();
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([
+    { id: 1, desc: "", qty: 1, price: 0, type: "part" }
+  ]);
+  const [discountType, setDiscountType] = useState<"none" | "percentage" | "amount">("none");
+  const [discountValue, setDiscountValue] = useState("");
+  
   const selectedInvoice = mockInvoices.find(i => i.id === selectedInvoiceId);
   const selectedCustomer = selectedInvoice ? customers.find(c => c.id === selectedInvoice.customerId) : null;
   const customerInspections = selectedInvoice ? mockInspections[selectedInvoice.customerId] : [];
 
   const formatCurrency = (amount: number) => `PKR ${amount.toLocaleString()}`;
 
+  const addInvoiceItem = () => {
+    setInvoiceItems([...invoiceItems, { id: Date.now(), desc: "", qty: 1, price: 0, type: "part" }]);
+  };
+
+  const removeInvoiceItem = (id: number) => {
+    if (invoiceItems.length > 1) {
+      setInvoiceItems(invoiceItems.filter(item => item.id !== id));
+    }
+  };
+
+  const updateInvoiceItem = (id: number, field: keyof InvoiceItem, value: string | number) => {
+    setInvoiceItems(invoiceItems.map(item => 
+      item.id === id ? { ...item, [field]: value } : item
+    ));
+  };
+
+  const subtotal = invoiceItems.reduce((sum, item) => sum + (item.qty * item.price), 0);
+  
+  const calculateDiscountAmount = () => {
+    const value = parseFloat(discountValue) || 0;
+    if (discountType === "percentage") {
+      return Math.round(subtotal * value / 100);
+    } else if (discountType === "amount") {
+      return Math.min(value, subtotal);
+    }
+    return 0;
+  };
+
+  const discountAmount = calculateDiscountAmount();
+  const grandTotal = Math.max(0, subtotal - discountAmount);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Invoices & Job Cards</h1>
-          <p className="text-muted-foreground">Manage completed jobs and generate customer invoices.</p>
+          <h1 className="text-3xl font-display font-bold text-foreground">{t('invoices.title')}</h1>
+          <p className="text-muted-foreground">{t('invoices.subtitle')}</p>
         </div>
-        <Button>
-          <FileText className="mr-2 h-4 w-4" /> Create New Invoice
-        </Button>
+        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-create-invoice">
+              <FileText className="mr-2 h-4 w-4" /> {t('invoices.createNew')}
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{t('invoices.createNew')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>{t('invoices.customer')}</Label>
+                  <Select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select customer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customers.map(c => (
+                        <SelectItem key={c.id} value={c.id}>{c.name} - {c.vehicle}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>{t('invoices.date')}</Label>
+                  <Input type="date" defaultValue={new Date().toISOString().split('T')[0]} />
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-lg font-semibold">{t('invoices.partsReplaced')} & {t('invoices.servicesLabor')}</Label>
+                  <Button type="button" size="sm" variant="outline" onClick={addInvoiceItem} data-testid="button-add-invoice-item">
+                    <Plus className="h-4 w-4 mr-1" /> Add Item
+                  </Button>
+                </div>
+                
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[35%]">{t('invoices.description')}</TableHead>
+                      <TableHead className="w-[15%]">Type</TableHead>
+                      <TableHead className="w-[12%]">{t('invoices.qty')}</TableHead>
+                      <TableHead className="w-[18%]">{t('invoices.price')}</TableHead>
+                      <TableHead className="w-[15%]">{t('invoices.total')}</TableHead>
+                      <TableHead className="w-[5%]"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {invoiceItems.map((item, idx) => (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Input 
+                              value={item.desc}
+                              onChange={(e) => updateInvoiceItem(item.id, 'desc', e.target.value)}
+                              placeholder="Item description"
+                              className="h-8"
+                              data-testid={`input-invoice-item-desc-${idx}`}
+                            />
+                            <VoiceInput 
+                              onResult={(text) => updateInvoiceItem(item.id, 'desc', text)}
+                              currentValue={item.desc}
+                              onAppend={true}
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 shrink-0"
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Select 
+                            value={item.type} 
+                            onValueChange={(v) => updateInvoiceItem(item.id, 'type', v as "part" | "labor")}
+                          >
+                            <SelectTrigger className="h-8">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="part">Part</SelectItem>
+                              <SelectItem value="labor">Labor</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell>
+                          <Input 
+                            type="number"
+                            value={item.qty}
+                            onChange={(e) => updateInvoiceItem(item.id, 'qty', parseInt(e.target.value) || 0)}
+                            className="h-8 w-16"
+                            data-testid={`input-invoice-item-qty-${idx}`}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Input 
+                              type="number"
+                              value={item.price}
+                              onChange={(e) => updateInvoiceItem(item.id, 'price', parseInt(e.target.value) || 0)}
+                              className="h-8"
+                              data-testid={`input-invoice-item-price-${idx}`}
+                            />
+                            <VoiceInput 
+                              onResult={(text) => {
+                                const num = text.replace(/[^\d]/g, '');
+                                if (num) updateInvoiceItem(item.id, 'price', parseInt(num));
+                              }}
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 shrink-0"
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {formatCurrency(item.qty * item.price)}
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 text-destructive"
+                            onClick={() => removeInvoiceItem(item.id)}
+                            disabled={invoiceItems.length <= 1}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <Card className="bg-secondary/10">
+                <CardContent className="p-4 space-y-4">
+                  <div className="flex items-center gap-4">
+                    <Label className="font-semibold">{t('invoices.discountType')}</Label>
+                    <div className="flex gap-2">
+                      <Button 
+                        type="button"
+                        variant={discountType === "none" ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => { setDiscountType("none"); setDiscountValue(""); }}
+                        data-testid="button-discount-none"
+                      >
+                        {t('invoices.noDiscount')}
+                      </Button>
+                      <Button 
+                        type="button"
+                        variant={discountType === "percentage" ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setDiscountType("percentage")}
+                        className="gap-1"
+                        data-testid="button-discount-percentage"
+                      >
+                        <Percent className="h-3 w-3" /> {t('invoices.percentage')}
+                      </Button>
+                      <Button 
+                        type="button"
+                        variant={discountType === "amount" ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setDiscountType("amount")}
+                        className="gap-1"
+                        data-testid="button-discount-amount"
+                      >
+                        <DollarSign className="h-3 w-3" /> {t('invoices.fixedAmount')}
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  {discountType !== "none" && (
+                    <div className="flex items-center gap-4">
+                      <Label>{t('invoices.discountValue')}</Label>
+                      <div className="flex items-center gap-2">
+                        <Input 
+                          type="number"
+                          value={discountValue}
+                          onChange={(e) => setDiscountValue(e.target.value)}
+                          placeholder={discountType === "percentage" ? t('invoices.enterPercentage') : t('invoices.enterAmount')}
+                          className="w-40"
+                          data-testid="input-discount-value"
+                        />
+                        <VoiceInput 
+                          onResult={(text) => {
+                            const num = text.replace(/[^\d.]/g, '');
+                            if (num) setDiscountValue(num);
+                          }}
+                          size="icon"
+                          variant="outline"
+                        />
+                        {discountType === "percentage" && <span className="text-muted-foreground">%</span>}
+                        {discountType === "amount" && <span className="text-muted-foreground">PKR</span>}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="border-t pt-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">{t('invoices.subtotal')}</span>
+                  <span>{formatCurrency(subtotal)}</span>
+                </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-sm text-green-500">
+                    <span>{t('invoices.discount')} ({discountType === "percentage" ? `${discountValue}%` : formatCurrency(parseFloat(discountValue) || 0)})</span>
+                    <span>-{formatCurrency(discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-lg font-bold border-t pt-2">
+                  <span>{t('invoices.grandTotal')}</span>
+                  <span className="text-primary">{formatCurrency(grandTotal)}</span>
+                </div>
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>
+                  {t('common.cancel')}
+                </Button>
+                <Button data-testid="button-save-invoice">
+                  <FileText className="h-4 w-4 mr-2" /> {t('common.save')} Invoice
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Invoice List */}
