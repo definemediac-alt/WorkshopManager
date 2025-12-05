@@ -104,6 +104,25 @@ export const api = {
     
     getInspections: (id: string): Promise<Inspection[]> => fetchAPI(`/vehicles/${id}/inspections`),
     
+    getConditionComparison: (id: string): Promise<{
+      currentInspection: {
+        id: string;
+        type: string;
+        data: Record<string, any>;
+        overallScore: number | null;
+        createdAt: string;
+      } | null;
+      previousInspection: {
+        id: string;
+        type: string;
+        data: Record<string, any>;
+        overallScore: number | null;
+        createdAt: string;
+      } | null;
+      hasHistory: boolean;
+      totalInspections: number;
+    }> => fetchAPI(`/vehicles/${id}/condition-comparison`),
+    
     create: (data: any): Promise<Vehicle> =>
       fetchAPI("/vehicles", {
         method: "POST",

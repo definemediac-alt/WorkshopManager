@@ -274,6 +274,56 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/vehicles/:id/condition-comparison", async (req, res) => {
+    try {
+      const inspections = await storage.getInspectionsByVehicle(req.params.id);
+      
+      if (inspections.length === 0) {
+        return res.json({
+          currentVisit: null,
+          lastVisit: null,
+          hasHistory: false
+        });
+      }
+
+      const beforeInspections = inspections.filter(i => 
+        i.inspectionType === "Before Service" || i.inspectionType === "before"
+      );
+      const afterInspections = inspections.filter(i => 
+        i.inspectionType === "After Service" || i.inspectionType === "after"
+      );
+
+      const currentInspection = beforeInspections[0] || inspections[0];
+      const lastAfterInspection = afterInspections.length > 0 ? afterInspections[0] : null;
+      
+      let previousInspection = lastAfterInspection;
+      if (!previousInspection && inspections.length > 1) {
+        previousInspection = inspections[1];
+      }
+
+      res.json({
+        currentInspection: {
+          id: currentInspection.id,
+          type: currentInspection.inspectionType,
+          data: currentInspection.data,
+          overallScore: currentInspection.overallScore,
+          createdAt: currentInspection.createdAt
+        },
+        previousInspection: previousInspection ? {
+          id: previousInspection.id,
+          type: previousInspection.inspectionType,
+          data: previousInspection.data,
+          overallScore: previousInspection.overallScore,
+          createdAt: previousInspection.createdAt
+        } : null,
+        hasHistory: !!previousInspection,
+        totalInspections: inspections.length
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch condition comparison" });
+    }
+  });
+
   app.post("/api/vehicles", async (req, res) => {
     try {
       const validData = insertVehicleSchema.parse(req.body);

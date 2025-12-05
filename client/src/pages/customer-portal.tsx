@@ -25,6 +25,8 @@ import { useTranslation } from "react-i18next";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useNotifications } from "@/hooks/use-notifications";
 import { cn } from "@/lib/utils";
+import { ConditionComparisonCard } from "@/components/condition-comparison";
+import { compareInspections } from "@/lib/inspection-utils";
 import type { Job, Invoice, Vehicle, Inspection } from "@shared/schema";
 
 export default function CustomerPortal() {
@@ -77,6 +79,21 @@ export default function CustomerPortal() {
     queryFn: () => api.vehicles.getInspections(selectedVehicle!.id),
     enabled: !!selectedVehicle?.id,
   });
+
+  const { data: conditionData } = useQuery({
+    queryKey: ["vehicle-condition", selectedVehicle?.id],
+    queryFn: () => api.vehicles.getConditionComparison(selectedVehicle!.id),
+    enabled: !!selectedVehicle?.id,
+  });
+
+  const conditionComparison = conditionData ? compareInspections(
+    conditionData.currentInspection?.data as Record<string, number> || null,
+    conditionData.currentInspection?.createdAt || "",
+    conditionData.currentInspection?.type || "",
+    conditionData.previousInspection?.data as Record<string, number> || null,
+    conditionData.previousInspection?.createdAt || "",
+    conditionData.previousInspection?.type || ""
+  ) : null;
 
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
@@ -454,6 +471,15 @@ export default function CustomerPortal() {
                     </CardContent>
                   </Card>
                 ))}
+              </div>
+            )}
+
+            {selectedVehicle && conditionComparison && (
+              <div className="mt-4" data-testid="condition-comparison-section">
+                <ConditionComparisonCard 
+                  comparison={conditionComparison}
+                  vehicleName={`${selectedVehicle.make} ${selectedVehicle.model}`}
+                />
               </div>
             )}
 
