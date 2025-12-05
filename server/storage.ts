@@ -77,6 +77,7 @@ export interface IStorage {
   getAllActiveJobs(): Promise<Job[]>;
   createJob(job: InsertJob): Promise<Job>;
   updateJob(id: string, data: Partial<InsertJob>): Promise<Job | undefined>;
+  checkOutJob(id: string): Promise<Job | undefined>;
   
   getJobTimelineByJob(jobId: string): Promise<JobTimeline[]>;
   createJobTimeline(event: InsertJobTimeline): Promise<JobTimeline>;
@@ -271,6 +272,14 @@ export class DbStorage implements IStorage {
 
   async updateJob(id: string, data: Partial<InsertJob>): Promise<Job | undefined> {
     const [job] = await db.update(jobs).set(data).where(eq(jobs.id, id)).returning();
+    return job;
+  }
+
+  async checkOutJob(id: string): Promise<Job | undefined> {
+    const [job] = await db.update(jobs).set({
+      checkOutDate: new Date(),
+      status: 'Checked Out'
+    }).where(eq(jobs.id, id)).returning();
     return job;
   }
 
