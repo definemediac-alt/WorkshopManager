@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShieldCheck, User, Wrench } from "lucide-react";
-import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+import { workshopConfig } from "@/lib/workshop-config";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 
@@ -59,11 +59,11 @@ export default function Login() {
 
       <Card className="w-full max-w-md border-border/50 bg-card/80 backdrop-blur-xl shadow-2xl z-10">
         <CardHeader className="text-center space-y-4 pb-2">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-2">
-             <img src={logo} alt="Logo" className="w-10 h-10" />
+          <div className="mx-auto w-20 h-20 bg-primary/10 rounded-xl flex items-center justify-center mb-2 shadow-lg">
+             <img src={workshopConfig.logo} alt={workshopConfig.name} className="w-14 h-14 rounded-lg" />
           </div>
-          <CardTitle className="text-3xl font-display font-bold tracking-wider">NEWTECH AUTOS</CardTitle>
-          <CardDescription>Workshop Management System</CardDescription>
+          <CardTitle className="text-3xl font-display font-bold tracking-wider">{workshopConfig.name}</CardTitle>
+          <CardDescription>{workshopConfig.tagline}</CardDescription>
         </CardHeader>
         <CardContent className="p-6 pt-2">
           <Tabs defaultValue="admin" className="w-full" onValueChange={(v) => setUserType(v as any)}>

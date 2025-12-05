@@ -9,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { VoiceInput } from "@/components/ui/voice-input";
 import { useTranslation } from "react-i18next";
+import { workshopConfig } from "@/lib/workshop-config";
 
 export default function Quotation() {
   const { t, i18n } = useTranslation();
@@ -164,10 +165,10 @@ export default function Quotation() {
               <div className="absolute top-0 right-0 w-20 h-20 bg-black/5 -rotate-45 transform translate-x-10 -translate-y-10"></div>
               
               <div className="text-center border-b-2 border-black pb-4 mb-4">
-                 <h2 className="text-2xl font-bold uppercase tracking-tighter">Newtech Autos</h2>
-                 <p>Specialized Workshop</p>
-                 <p>123 Main St, Industrial Area</p>
-                 <p>Tel: +92 300 1234567</p>
+                 <h2 className="text-2xl font-bold uppercase tracking-tighter">{workshopConfig.name}</h2>
+                 <p>{workshopConfig.shortTagline}</p>
+                 <p>{workshopConfig.contact.address}</p>
+                 <p>Tel: {workshopConfig.contact.phone}</p>
               </div>
 
               <div className="flex justify-between mb-4">

@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoiceInput } from "@/components/ui/voice-input";
 import { useTranslation } from "react-i18next";
+import { workshopConfig } from "@/lib/workshop-config";
 
 interface InvoiceItem {
   id: number;
@@ -552,7 +553,7 @@ export default function Invoices() {
                    <CardContent className="p-4">
                       <h4 className="font-bold mb-2 text-sm">Customer Note</h4>
                       <p className="text-xs text-muted-foreground">
-                         Thank you for choosing Newtech Autos. Please review the detailed report via QR code for transparency on parts replaced.
+                         {t('invoices.thankYouNote').replace('Newtech Autos', workshopConfig.name)}
                       </p>
                    </CardContent>
                 </Card>

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
-import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+import { workshopConfig } from "@/lib/workshop-config";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { QRCodeSVG } from "qrcode.react";
@@ -154,8 +154,8 @@ export default function CustomerPortal() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border px-4 py-3 flex justify-between items-center">
         <div className="flex items-center gap-2">
-          <img src={logo} alt="Logo" className="h-8 w-8 rounded" />
-          <span className="font-display font-bold text-lg text-primary">NEWTECH AUTOS</span>
+          <img src={workshopConfig.logo} alt={workshopConfig.name} className="h-8 w-8 rounded" />
+          <span className="font-display font-bold text-lg text-primary">{workshopConfig.name}</span>
         </div>
         <div className="flex items-center gap-2">
           <LanguageToggle />

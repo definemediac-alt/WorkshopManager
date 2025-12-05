@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useTranslation } from "react-i18next";
-import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+import { workshopConfig } from "@/lib/workshop-config";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -35,8 +35,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-50">
         <div className="flex items-center gap-2">
-          <img src={logo} alt="Newtech Autos Logo" className="h-8 w-8 rounded-md" />
-          <span className="font-display font-bold text-lg tracking-wider">NEWTECH AUTOS</span>
+          <img src={workshopConfig.logo} alt={workshopConfig.name} className="h-8 w-8 rounded-md" />
+          <span className="font-display font-bold text-lg tracking-wider">{workshopConfig.name}</span>
         </div>
         <div className="flex items-center gap-2">
           <LanguageToggle />
@@ -48,8 +48,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </SheetTrigger>
           <SheetContent side="left" className="bg-card border-r border-border p-0">
             <div className="p-6 flex items-center gap-3 border-b border-border">
-              <img src={logo} alt="Newtech Autos Logo" className="h-10 w-10 rounded-md" />
-              <span className="font-display font-bold text-xl tracking-wider text-primary">NEWTECH AUTOS</span>
+              <img src={workshopConfig.logo} alt={workshopConfig.name} className="h-10 w-10 rounded-md" />
+              <span className="font-display font-bold text-xl tracking-wider text-primary">{workshopConfig.name}</span>
             </div>
             <nav className="flex flex-col p-4 gap-2">
               {navItems.map((item) => (
@@ -77,10 +77,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card/30 h-screen sticky top-0">
         <div className="p-6 flex items-center gap-3 border-b border-border">
-          <img src={logo} alt="Newtech Autos Logo" className="h-10 w-10 rounded-md shadow-lg" />
+          <img src={workshopConfig.logo} alt={workshopConfig.name} className="h-10 w-10 rounded-md shadow-lg" />
           <div>
-            <h1 className="font-display font-bold text-xl tracking-wider text-primary leading-none">NEWTECH AUTOS</h1>
-            <p className="text-xs text-muted-foreground font-sans">Workshop Manager</p>
+            <h1 className="font-display font-bold text-xl tracking-wider text-primary leading-none">{workshopConfig.name}</h1>
+            <p className="text-xs text-muted-foreground font-sans">{workshopConfig.shortTagline}</p>
           </div>
         </div>
         <ScrollArea className="flex-1">
@@ -110,7 +110,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <LanguageToggle />
           </div>
           <div className="bg-secondary/30 rounded-lg p-3 text-xs text-muted-foreground text-center">
-            v1.0.0 • PWA Ready
+            v{workshopConfig.version} • PWA Ready
           </div>
         </div>
       </aside>
