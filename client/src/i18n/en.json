@@ -1,4 +1,12 @@
 {
+  "voice": {
+    "startListening": "Click to speak",
+    "stopListening": "Stop listening",
+    "listening": "Listening...",
+    "notSupported": "Voice input not supported in this browser",
+    "speakNow": "Speak now",
+    "error": "Voice recognition error"
+  },
   "common": {
     "welcome": "Welcome",
     "logout": "Logout",

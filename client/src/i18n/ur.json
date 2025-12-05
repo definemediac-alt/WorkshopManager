@@ -1,4 +1,12 @@
 {
+  "voice": {
+    "startListening": "بولنے کے لیے کلک کریں",
+    "stopListening": "سننا بند کریں",
+    "listening": "سن رہا ہے...",
+    "notSupported": "اس براؤزر میں آواز ان پٹ سپورٹ نہیں ہے",
+    "speakNow": "ابھی بولیں",
+    "error": "آواز کی پہچان میں خرابی"
+  },
   "common": {
     "welcome": "خوش آمدید",
     "logout": "لاگ آؤٹ",
