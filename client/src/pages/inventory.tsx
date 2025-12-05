@@ -10,13 +10,25 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Package, Search, Plus, AlertTriangle, TrendingDown, RefreshCcw, AlertCircle, Bell } from "lucide-react";
+import { Package, Search, Plus, AlertTriangle, TrendingDown, RefreshCcw, AlertCircle, Bell, Mic } from "lucide-react";
+import { VoiceInput } from "@/components/ui/voice-input";
+import { useTranslation } from "react-i18next";
 
 export default function InventoryPage() {
+  const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [restockDialogOpen, setRestockDialogOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [formData, setFormData] = useState({
+    name: "",
+    sku: "",
+    unitPrice: "",
+    quantity: "0",
+    minQuantity: "5",
+    supplier: "",
+    location: "",
+  });
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -113,11 +125,41 @@ export default function InventoryPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Item Name</Label>
-                  <Input id="name" name="name" required />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="name" 
+                      name="name" 
+                      value={formData.name}
+                      onChange={(e) => setFormData({...formData, name: e.target.value})}
+                      required 
+                      data-testid="input-inventory-name"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => setFormData({...formData, name: text})}
+                      currentValue={formData.name}
+                      onAppend={true}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="sku">SKU</Label>
-                  <Input id="sku" name="sku" required />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="sku" 
+                      name="sku" 
+                      value={formData.sku}
+                      onChange={(e) => setFormData({...formData, sku: e.target.value})}
+                      required 
+                      data-testid="input-inventory-sku"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => setFormData({...formData, sku: text.toUpperCase().replace(/\s+/g, '-')})}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -139,27 +181,109 @@ export default function InventoryPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="unitPrice">Unit Price (PKR)</Label>
-                  <Input id="unitPrice" name="unitPrice" type="number" required />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="unitPrice" 
+                      name="unitPrice" 
+                      type="number" 
+                      value={formData.unitPrice}
+                      onChange={(e) => setFormData({...formData, unitPrice: e.target.value})}
+                      required 
+                      data-testid="input-inventory-price"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => {
+                        const num = text.replace(/[^\d]/g, '');
+                        if (num) setFormData({...formData, unitPrice: num});
+                      }}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="quantity">Initial Quantity</Label>
-                  <Input id="quantity" name="quantity" type="number" defaultValue="0" />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="quantity" 
+                      name="quantity" 
+                      type="number" 
+                      value={formData.quantity}
+                      onChange={(e) => setFormData({...formData, quantity: e.target.value})}
+                      data-testid="input-inventory-quantity"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => {
+                        const num = text.replace(/[^\d]/g, '');
+                        if (num) setFormData({...formData, quantity: num});
+                      }}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="minQuantity">Min Stock Level</Label>
-                  <Input id="minQuantity" name="minQuantity" type="number" defaultValue="5" />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="minQuantity" 
+                      name="minQuantity" 
+                      type="number" 
+                      value={formData.minQuantity}
+                      onChange={(e) => setFormData({...formData, minQuantity: e.target.value})}
+                      data-testid="input-inventory-min-qty"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => {
+                        const num = text.replace(/[^\d]/g, '');
+                        if (num) setFormData({...formData, minQuantity: num});
+                      }}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="supplier">Supplier</Label>
-                  <Input id="supplier" name="supplier" />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="supplier" 
+                      name="supplier" 
+                      value={formData.supplier}
+                      onChange={(e) => setFormData({...formData, supplier: e.target.value})}
+                      data-testid="input-inventory-supplier"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => setFormData({...formData, supplier: text})}
+                      currentValue={formData.supplier}
+                      onAppend={true}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="location">Storage Location</Label>
-                  <Input id="location" name="location" />
+                  <div className="flex items-center gap-2">
+                    <Input 
+                      id="location" 
+                      name="location" 
+                      value={formData.location}
+                      onChange={(e) => setFormData({...formData, location: e.target.value})}
+                      data-testid="input-inventory-location"
+                    />
+                    <VoiceInput 
+                      onResult={(text) => setFormData({...formData, location: text})}
+                      currentValue={formData.location}
+                      onAppend={true}
+                      size="icon"
+                      variant="outline"
+                    />
+                  </div>
                 </div>
               </div>
               <Button type="submit" className="w-full" disabled={createMutation.isPending}>
