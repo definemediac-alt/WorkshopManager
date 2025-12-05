@@ -172,7 +172,7 @@ export default function Sticker() {
                        <span className="font-display font-bold text-sm tracking-wider">NEWTECH AUTOS</span>
                     </div>
                     <div>
-                       <p className="text-[8px] uppercase font-bold text-gray-400">Maintained by Newtech Autos</p>
+                       <p className="text-[8px] uppercase font-bold text-gray-400">Maintained by Newtech Autos | 0314-2042309</p>
                        <p className="text-[10px] uppercase font-bold text-gray-500">Next Service</p>
                        <p className="font-mono font-bold text-xl">JAN 2026</p>
                     </div>
