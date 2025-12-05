@@ -424,6 +424,23 @@ export async function registerRoutes(
         technicianId: job.technicianId,
       });
       
+      // Track service for loyalty program
+      if (job.customerId) {
+        const loyaltyResult = await storage.incrementCustomerServices(
+          job.customerId, 
+          job.vehicleId || undefined
+        );
+        
+        // If a new reward was earned, notify admin via WebSocket
+        if (loyaltyResult.newReward) {
+          const customer = await storage.getCustomer(job.customerId);
+          notificationService.notifyAdminsOfNewReward(
+            customer?.name || 'Customer',
+            loyaltyResult.newReward.serviceNumber
+          );
+        }
+      }
+      
       res.json(job);
     } catch (error) {
       res.status(500).json({ error: "Failed to checkout job" });
