@@ -37,6 +37,10 @@ import {
   type InsertCareTipsSubscription,
   type CareTipsSentLog,
   type InsertCareTipsSentLog,
+  type CustomerQrProfile,
+  type InsertCustomerQrProfile,
+  type VehicleAccessRequest,
+  type InsertVehicleAccessRequest,
   users,
   customers,
   vehicles,
@@ -55,7 +59,9 @@ import {
   loyaltyRewards,
   customerServiceStats,
   careTipsSubscriptions,
-  careTipsSentLog
+  careTipsSentLog,
+  customerQrProfiles,
+  vehicleAccessRequests
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -201,6 +207,42 @@ export interface IStorage {
   logCareTipSent(log: InsertCareTipsSentLog): Promise<CareTipsSentLog>;
   getCareTipsLogByCustomer(customerId: string): Promise<CareTipsSentLog[]>;
   getTotalTipsSentToday(): Promise<number>;
+  
+  // Customer QR Profiles
+  getCustomerQrProfile(customerId: string): Promise<CustomerQrProfile | undefined>;
+  getCustomerQrProfileByToken(qrToken: string): Promise<CustomerQrProfile | undefined>;
+  getCustomerQrProfileByPublicId(publicId: string): Promise<CustomerQrProfile | undefined>;
+  createCustomerQrProfile(profile: InsertCustomerQrProfile): Promise<CustomerQrProfile>;
+  updateCustomerQrProfile(customerId: string, data: Partial<InsertCustomerQrProfile>): Promise<CustomerQrProfile | undefined>;
+  regenerateQrToken(customerId: string): Promise<CustomerQrProfile | undefined>;
+  incrementQrScans(customerId: string): Promise<CustomerQrProfile | undefined>;
+  getNextPublicId(): Promise<string>;
+  
+  // Vehicle Access Requests (from public QR scans)
+  getVehicleAccessRequest(id: string): Promise<VehicleAccessRequest | undefined>;
+  getVehicleAccessRequestsByVehicle(vehicleId: string): Promise<VehicleAccessRequest[]>;
+  getVehicleAccessRequestsByCustomer(customerId: string): Promise<VehicleAccessRequest[]>;
+  getAllVehicleAccessRequests(): Promise<VehicleAccessRequest[]>;
+  getPendingVehicleAccessRequests(): Promise<VehicleAccessRequest[]>;
+  createVehicleAccessRequest(request: InsertVehicleAccessRequest): Promise<VehicleAccessRequest>;
+  updateVehicleAccessRequest(id: string, data: Partial<InsertVehicleAccessRequest>): Promise<VehicleAccessRequest | undefined>;
+  
+  // Public data access (limited info for QR scans)
+  getPublicVehicleData(qrToken: string, vehicleId?: string): Promise<{
+    customer: { name: string; publicId: string };
+    vehicles: Array<{
+      id: string;
+      make: string;
+      model: string;
+      year: number;
+      plate: string;
+      color: string;
+      lastService?: { date: string; description: string; status: string };
+      pendingWork?: Array<{ description: string; priority: string }>;
+      currentStatus?: string;
+      latestInspection?: { date: string; overallScore: number; type: string };
+    }>;
+  } | null>;
 }
 
 export class DbStorage implements IStorage {
@@ -999,6 +1041,199 @@ export class DbStorage implements IStorage {
       .where(gte(careTipsSentLog.sentAt, today));
     
     return result[0]?.count || 0;
+  }
+
+  // Customer QR Profiles
+  async getCustomerQrProfile(customerId: string): Promise<CustomerQrProfile | undefined> {
+    const [profile] = await db.select().from(customerQrProfiles)
+      .where(eq(customerQrProfiles.customerId, customerId));
+    return profile;
+  }
+
+  async getCustomerQrProfileByToken(qrToken: string): Promise<CustomerQrProfile | undefined> {
+    const [profile] = await db.select().from(customerQrProfiles)
+      .where(and(
+        eq(customerQrProfiles.qrToken, qrToken),
+        eq(customerQrProfiles.isActive, true)
+      ));
+    return profile;
+  }
+
+  async getCustomerQrProfileByPublicId(publicId: string): Promise<CustomerQrProfile | undefined> {
+    const [profile] = await db.select().from(customerQrProfiles)
+      .where(eq(customerQrProfiles.publicId, publicId));
+    return profile;
+  }
+
+  async createCustomerQrProfile(profile: InsertCustomerQrProfile): Promise<CustomerQrProfile> {
+    const [created] = await db.insert(customerQrProfiles).values(profile).returning();
+    return created;
+  }
+
+  async updateCustomerQrProfile(customerId: string, data: Partial<InsertCustomerQrProfile>): Promise<CustomerQrProfile | undefined> {
+    const [updated] = await db.update(customerQrProfiles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(customerQrProfiles.customerId, customerId))
+      .returning();
+    return updated;
+  }
+
+  async regenerateQrToken(customerId: string): Promise<CustomerQrProfile | undefined> {
+    const newToken = crypto.randomUUID().replace(/-/g, '');
+    const [updated] = await db.update(customerQrProfiles)
+      .set({ qrToken: newToken, updatedAt: new Date() })
+      .where(eq(customerQrProfiles.customerId, customerId))
+      .returning();
+    return updated;
+  }
+
+  async incrementQrScans(customerId: string): Promise<CustomerQrProfile | undefined> {
+    const [updated] = await db.update(customerQrProfiles).set({
+      totalScans: sql`${customerQrProfiles.totalScans} + 1`,
+      lastScannedAt: new Date(),
+      updatedAt: new Date()
+    }).where(eq(customerQrProfiles.customerId, customerId)).returning();
+    return updated;
+  }
+
+  async getNextPublicId(): Promise<string> {
+    const year = new Date().getFullYear();
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(customerQrProfiles);
+    const count = (result[0]?.count || 0) + 1;
+    return `NTA-${year}-${String(count).padStart(4, '0')}`;
+  }
+
+  // Vehicle Access Requests
+  async getVehicleAccessRequest(id: string): Promise<VehicleAccessRequest | undefined> {
+    const [request] = await db.select().from(vehicleAccessRequests)
+      .where(eq(vehicleAccessRequests.id, id));
+    return request;
+  }
+
+  async getVehicleAccessRequestsByVehicle(vehicleId: string): Promise<VehicleAccessRequest[]> {
+    return await db.select().from(vehicleAccessRequests)
+      .where(eq(vehicleAccessRequests.vehicleId, vehicleId))
+      .orderBy(desc(vehicleAccessRequests.createdAt));
+  }
+
+  async getVehicleAccessRequestsByCustomer(customerId: string): Promise<VehicleAccessRequest[]> {
+    return await db.select().from(vehicleAccessRequests)
+      .where(eq(vehicleAccessRequests.customerId, customerId))
+      .orderBy(desc(vehicleAccessRequests.createdAt));
+  }
+
+  async getAllVehicleAccessRequests(): Promise<VehicleAccessRequest[]> {
+    return await db.select().from(vehicleAccessRequests)
+      .orderBy(desc(vehicleAccessRequests.createdAt));
+  }
+
+  async getPendingVehicleAccessRequests(): Promise<VehicleAccessRequest[]> {
+    return await db.select().from(vehicleAccessRequests)
+      .where(eq(vehicleAccessRequests.status, 'Pending'))
+      .orderBy(desc(vehicleAccessRequests.createdAt));
+  }
+
+  async createVehicleAccessRequest(request: InsertVehicleAccessRequest): Promise<VehicleAccessRequest> {
+    const [created] = await db.insert(vehicleAccessRequests).values(request).returning();
+    return created;
+  }
+
+  async updateVehicleAccessRequest(id: string, data: Partial<InsertVehicleAccessRequest>): Promise<VehicleAccessRequest | undefined> {
+    const [updated] = await db.update(vehicleAccessRequests)
+      .set(data)
+      .where(eq(vehicleAccessRequests.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Public Vehicle Data (limited info for QR scans)
+  async getPublicVehicleData(qrToken: string, vehicleId?: string): Promise<{
+    customer: { name: string; publicId: string };
+    vehicles: Array<{
+      id: string;
+      make: string;
+      model: string;
+      year: number;
+      plate: string;
+      color: string;
+      lastService?: { date: string; description: string; status: string };
+      pendingWork?: Array<{ description: string; priority: string }>;
+      currentStatus?: string;
+      latestInspection?: { date: string; overallScore: number; type: string };
+    }>;
+  } | null> {
+    // Find the QR profile
+    const profile = await this.getCustomerQrProfileByToken(qrToken);
+    if (!profile || !profile.publicAccessEnabled) return null;
+
+    // Increment scan count
+    await this.incrementQrScans(profile.customerId);
+
+    // Get customer (limited info)
+    const customer = await this.getCustomer(profile.customerId);
+    if (!customer) return null;
+
+    // Get vehicles
+    let customerVehicles = await this.getVehiclesByCustomer(profile.customerId);
+    if (vehicleId) {
+      customerVehicles = customerVehicles.filter(v => v.id === vehicleId);
+    }
+
+    const vehicleData = await Promise.all(customerVehicles.map(async (vehicle) => {
+      // Get last completed service
+      const allJobs = await this.getJobsByVehicle(vehicle.id);
+      const completedJobs = allJobs.filter(j => j.status === 'Completed' || j.status === 'Checked Out');
+      const lastCompletedJob = completedJobs[0];
+      
+      // Get pending work (followups)
+      const followups = await this.getJobFollowupsByVehicle(vehicle.id);
+      const openFollowups = followups.filter(f => f.status === 'Pending' || f.status === 'Scheduled');
+      
+      // Get current active job status
+      const activeJob = allJobs.find(j => !['Completed', 'Checked Out', 'Cancelled'].includes(j.status));
+      
+      // Get latest inspection
+      const inspectionsList = await this.getInspectionsByVehicle(vehicle.id);
+      const latestInspection = inspectionsList[0];
+      
+      let overallScore = 0;
+      if (latestInspection?.data && typeof latestInspection.data === 'object') {
+        const values = Object.values(latestInspection.data as Record<string, number>);
+        if (values.length > 0) {
+          overallScore = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+        }
+      }
+
+      return {
+        id: vehicle.id,
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        plate: vehicle.plate,
+        color: vehicle.color,
+        lastService: lastCompletedJob ? {
+          date: lastCompletedJob.completionDate?.toISOString() || lastCompletedJob.createdAt.toISOString(),
+          description: lastCompletedJob.notes || 'General Service',
+          status: lastCompletedJob.status
+        } : undefined,
+        pendingWork: openFollowups.map(f => ({
+          description: f.description,
+          priority: f.priority
+        })),
+        currentStatus: activeJob?.status,
+        latestInspection: latestInspection ? {
+          date: latestInspection.createdAt.toISOString(),
+          overallScore,
+          type: latestInspection.type
+        } : undefined
+      };
+    }));
+
+    return {
+      customer: { name: customer.name, publicId: profile.publicId },
+      vehicles: vehicleData
+    };
   }
 }
 
