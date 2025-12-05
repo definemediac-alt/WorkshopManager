@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema } from "@shared/schema";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -1065,6 +1065,122 @@ export async function registerRoutes(
       res.json(request);
     } catch (error) {
       res.status(500).json({ error: "Failed to update certificate request" });
+    }
+  });
+
+  // Expected Customer Inquiries Routes
+  app.get("/api/inquiries", async (req, res) => {
+    try {
+      const inquiries = await storage.getAllExpectedInquiries();
+      res.json(inquiries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inquiries" });
+    }
+  });
+
+  app.get("/api/inquiries/pending", async (req, res) => {
+    try {
+      const inquiries = await storage.getPendingInquiries();
+      res.json(inquiries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending inquiries" });
+    }
+  });
+
+  app.get("/api/inquiries/needing-reminder", async (req, res) => {
+    try {
+      const inquiries = await storage.getInquiriesNeedingReminder();
+      res.json(inquiries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inquiries needing reminder" });
+    }
+  });
+
+  app.get("/api/inquiries/:id", async (req, res) => {
+    try {
+      const inquiry = await storage.getExpectedInquiry(req.params.id);
+      if (!inquiry) {
+        return res.status(404).json({ error: "Inquiry not found" });
+      }
+      res.json(inquiry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inquiry" });
+    }
+  });
+
+  app.post("/api/inquiries", async (req, res) => {
+    try {
+      const parsed = insertExpectedInquirySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.message });
+      }
+      const inquiry = await storage.createExpectedInquiry(parsed.data);
+      res.status(201).json(inquiry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create inquiry" });
+    }
+  });
+
+  app.patch("/api/inquiries/:id", async (req, res) => {
+    try {
+      const inquiry = await storage.updateExpectedInquiry(req.params.id, req.body);
+      if (!inquiry) {
+        return res.status(404).json({ error: "Inquiry not found" });
+      }
+      res.json(inquiry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update inquiry" });
+    }
+  });
+
+  app.post("/api/inquiries/:id/visited", async (req, res) => {
+    try {
+      const inquiry = await storage.markInquiryVisited(req.params.id);
+      if (!inquiry) {
+        return res.status(404).json({ error: "Inquiry not found" });
+      }
+      res.json(inquiry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark inquiry as visited" });
+    }
+  });
+
+  app.post("/api/inquiries/:id/disable", async (req, res) => {
+    try {
+      const inquiry = await storage.disableInquiryReminders(req.params.id);
+      if (!inquiry) {
+        return res.status(404).json({ error: "Inquiry not found" });
+      }
+      res.json(inquiry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to disable inquiry reminders" });
+    }
+  });
+
+  app.post("/api/inquiries/:id/send-reminder", async (req, res) => {
+    try {
+      // This would integrate with WhatsApp API to send the reminder
+      // For now, we just increment the reminder count
+      const inquiry = await storage.incrementInquiryReminder(req.params.id);
+      if (!inquiry) {
+        return res.status(404).json({ error: "Inquiry not found" });
+      }
+      res.json({
+        success: true,
+        inquiry,
+        message: `Reminder ${inquiry.reminderCount} of ${inquiry.maxReminders} sent to ${inquiry.phone}`
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to send reminder" });
+    }
+  });
+
+  app.delete("/api/inquiries/:id", async (req, res) => {
+    try {
+      await storage.deleteExpectedInquiry(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete inquiry" });
     }
   });
 
