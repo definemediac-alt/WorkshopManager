@@ -503,5 +503,26 @@ export const api = {
       activeSubscriptions: number;
       tipsSentToday: number;
     }> => fetchAPI("/care-tips/stats"),
+    
+    bulkSend: (data: {
+      subscriberIds?: string[];
+      sendToAll?: boolean;
+      language?: string;
+      manualMessage?: string;
+    }): Promise<{
+      success: boolean;
+      totalSent: number;
+      totalRequested: number;
+      results: Array<{
+        customerId: string;
+        customerName: string;
+        phone: string;
+        whatsappUrl: string;
+        success: boolean;
+      }>;
+    }> => fetchAPI("/care-tips/bulk-send", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
   },
 };

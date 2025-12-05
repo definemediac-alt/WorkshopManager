@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -25,21 +26,33 @@ import {
   Send,
   UserPlus,
   UserMinus,
-  Thermometer,
   Settings,
   ExternalLink,
-  MapPin
+  MapPin,
+  Sparkles,
+  PenLine,
+  CheckSquare,
+  Square,
+  Users2
 } from "lucide-react";
 
 export default function CareTipsPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
-  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
-  const [generatedTips, setGeneratedTips] = useState<any>(null);
   const [subscribeDialogOpen, setSubscribeDialogOpen] = useState(false);
   const [selectedCity, setSelectedCity] = useState("Karachi");
+  
+  const [sendDialogOpen, setSendDialogOpen] = useState(false);
+  const [sendMode, setSendMode] = useState<"auto" | "manual">("auto");
+  const [selectedSubscribers, setSelectedSubscribers] = useState<Set<string>>(new Set());
+  const [selectAll, setSelectAll] = useState(false);
+  const [sendLanguage, setSendLanguage] = useState("en");
+  const [manualMessage, setManualMessage] = useState("");
+  const [bulkResults, setBulkResults] = useState<any>(null);
+  const [resultsDialogOpen, setResultsDialogOpen] = useState(false);
 
   const { data: stats = { totalSubscriptions: 0, activeSubscriptions: 0, tipsSentToday: 0 } } = useQuery({
     queryKey: ["care-tips-stats"],
@@ -62,6 +75,8 @@ export default function CareTipsPage() {
     queryKey: ["customers"],
     queryFn: api.customers.getAll,
   });
+
+  const activeSubscriptions = allSubscriptions.filter((s: any) => s.isSubscribed);
 
   const subscribeMutation = useMutation({
     mutationFn: ({ customerId, city }: { customerId: string; city: string }) => 
@@ -102,18 +117,25 @@ export default function CareTipsPage() {
     },
   });
 
-  const generateMutation = useMutation({
-    mutationFn: ({ customerId, language }: { customerId: string; language: string }) =>
-      api.careTips.generateTips(customerId, language),
+  const bulkSendMutation = useMutation({
+    mutationFn: (data: { subscriberIds?: string[]; sendToAll?: boolean; language: string; manualMessage?: string }) =>
+      api.careTips.bulkSend(data),
     onSuccess: (data) => {
-      setGeneratedTips(data);
-      setPreviewDialogOpen(true);
       queryClient.invalidateQueries({ queryKey: ["care-tips-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["care-tips-subscriptions"] });
+      queryClient.invalidateQueries({ queryKey: ["care-tips-due"] });
+      
+      setBulkResults(data);
+      setSendDialogOpen(false);
+      setResultsDialogOpen(true);
+      setSelectedSubscribers(new Set());
+      setSelectAll(false);
+      setManualMessage("");
     },
     onError: () => {
       toast({
         title: t('common.error'),
-        description: t('careTips.generateFailed'),
+        description: t('careTips.sendFailed'),
         variant: "destructive",
       });
     },
@@ -128,6 +150,72 @@ export default function CareTipsPage() {
     "Multan", "Peshawar", "Quetta", "Sialkot", "Gujranwala"
   ];
 
+  const handleSelectSubscriber = (subId: string) => {
+    const newSelected = new Set(selectedSubscribers);
+    if (newSelected.has(subId)) {
+      newSelected.delete(subId);
+    } else {
+      newSelected.add(subId);
+    }
+    setSelectedSubscribers(newSelected);
+    setSelectAll(newSelected.size === activeSubscriptions.length);
+  };
+
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedSubscribers(new Set());
+      setSelectAll(false);
+    } else {
+      setSelectedSubscribers(new Set(activeSubscriptions.map((s: any) => s.id)));
+      setSelectAll(true);
+    }
+  };
+
+  const handleBulkSend = () => {
+    const data: any = {
+      language: sendLanguage,
+    };
+    
+    if (selectAll) {
+      data.sendToAll = true;
+    } else {
+      data.subscriberIds = Array.from(selectedSubscribers);
+    }
+    
+    if (sendMode === "manual" && manualMessage.trim()) {
+      data.manualMessage = manualMessage;
+    }
+    
+    bulkSendMutation.mutate(data);
+  };
+
+  const openAllWhatsAppLinks = () => {
+    if (bulkResults?.results) {
+      bulkResults.results.forEach((result: any, index: number) => {
+        setTimeout(() => {
+          window.open(result.whatsappUrl, '_blank');
+        }, index * 500);
+      });
+    }
+  };
+
+  const templateMessages = {
+    en: [
+      "🚗 Quick Reminder: Check your tire pressure this week for safer driving!",
+      "🔧 Your vehicle might be due for an oil change. Visit us for a quick service!",
+      "☀️ Hot weather ahead! Make sure your AC is working properly.",
+      "🌧️ Rainy season is coming. Check your wipers and brakes!",
+      "⚡ Is your battery more than 2 years old? Consider getting it tested."
+    ],
+    ur: [
+      "🚗 یاد دہانی: اس ہفتے اپنے ٹائر پریشر چیک کریں!",
+      "🔧 آپ کی گاڑی کو آئل چینج کی ضرورت ہو سکتی ہے۔ ہمارے پاس آئیں!",
+      "☀️ گرم موسم آ رہا ہے! اپنا AC چیک کروائیں۔",
+      "🌧️ بارش کا موسم آ رہا ہے۔ وائپرز اور بریکس چیک کریں!",
+      "⚡ کیا آپ کی بیٹری 2 سال سے پرانی ہے؟ ٹیسٹ کروائیں۔"
+    ]
+  };
+
   return (
     <div className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -138,10 +226,22 @@ export default function CareTipsPage() {
           </h1>
           <p className="text-muted-foreground">{t('careTips.subtitle')}</p>
         </div>
-        <Button onClick={() => setSubscribeDialogOpen(true)} className="gap-2" data-testid="add-subscription-btn">
-          <UserPlus className="h-4 w-4" />
-          {t('careTips.addSubscription')}
-        </Button>
+        <div className="flex gap-2">
+          {selectedSubscribers.size > 0 && (
+            <Button 
+              onClick={() => setSendDialogOpen(true)} 
+              className="gap-2 bg-green-600 hover:bg-green-700"
+              data-testid="send-selected-btn"
+            >
+              <Send className="h-4 w-4" />
+              {t('careTips.sendToSelected')} ({selectedSubscribers.size})
+            </Button>
+          )}
+          <Button onClick={() => setSubscribeDialogOpen(true)} className="gap-2" data-testid="add-subscription-btn">
+            <UserPlus className="h-4 w-4" />
+            {t('careTips.addSubscription')}
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -187,7 +287,13 @@ export default function CareTipsPage() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-amber-500/10 to-card">
+        <Card 
+          className="bg-gradient-to-br from-amber-500/10 to-card cursor-pointer hover:border-amber-500/50 transition-colors"
+          onClick={() => {
+            setSelectedSubscribers(new Set(dueSubscriptions.map((s: any) => s.id)));
+            setSelectAll(false);
+          }}
+        >
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="h-12 w-12 rounded-full bg-amber-500/20 flex items-center justify-center">
@@ -202,184 +308,141 @@ export default function CareTipsPage() {
         </Card>
       </div>
 
-      <Tabs defaultValue="due" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-4">
-          <TabsTrigger value="due" className="relative">
-            <Clock className="h-4 w-4 me-2" />
-            {t('careTips.dueTab')}
-            {dueSubscriptions.length > 0 && (
-              <span className="absolute -top-1 -end-1 h-5 w-5 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center">
-                {dueSubscriptions.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="all">
-            <Users className="h-4 w-4 me-2" />
-            {t('careTips.allSubscribersTab')}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="due" className="space-y-4">
-          {loadingDue ? (
-            <Card>
-              <CardContent className="p-8 text-center">
-                <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4" />
-                <p className="text-muted-foreground">{t('common.loading')}</p>
-              </CardContent>
-            </Card>
-          ) : dueSubscriptions.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="p-8 text-center">
-                <CheckCircle className="h-12 w-12 mx-auto mb-4 text-green-500 opacity-50" />
-                <h3 className="font-bold mb-2">{t('careTips.allCaughtUp')}</h3>
-                <p className="text-muted-foreground">{t('careTips.noTipsDue')}</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {dueSubscriptions.map((sub: any) => (
-                <Card key={sub.id} className="border-amber-500/50 bg-gradient-to-r from-amber-500/5 to-card" data-testid={`due-card-${sub.id}`}>
-                  <CardContent className="p-4">
-                    <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-                        <div className="h-14 w-14 rounded-full bg-amber-500/20 flex items-center justify-center">
-                          <CloudSun className="h-7 w-7 text-amber-500" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-bold text-lg">{sub.customer?.name || 'Unknown'}</h3>
-                            <Badge className="bg-green-500">{t('careTips.active')}</Badge>
-                          </div>
-                          <div className="flex gap-3 text-sm text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Phone className="h-3 w-3" />
-                              {sub.customer?.phone}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />
-                              {sub.city || 'Karachi'}
-                            </span>
-                          </div>
-                          {sub.vehicles?.[0] && (
-                            <p className="text-sm mt-1 flex items-center gap-1">
-                              <Car className="h-3 w-3" />
-                              {sub.vehicles[0].make} {sub.vehicles[0].model}
-                              {sub.vehicles[0].isHybrid && (
-                                <Badge variant="outline" className="ms-1 text-xs">Hybrid</Badge>
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      
-                      <div className="flex gap-2 w-full md:w-auto">
-                        <Button
-                          onClick={() => generateMutation.mutate({ 
-                            customerId: sub.customerId, 
-                            language: "en" 
-                          })}
-                          disabled={generateMutation.isPending}
-                          className="flex-1 md:flex-none gap-2"
-                          data-testid={`generate-btn-${sub.id}`}
-                        >
-                          <Send className="h-4 w-4" />
-                          {t('careTips.generateTips')}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => generateMutation.mutate({ 
-                            customerId: sub.customerId, 
-                            language: "ur" 
-                          })}
-                          disabled={generateMutation.isPending}
-                          className="gap-2"
-                        >
-                          اردو
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Users2 className="h-5 w-5" />
+              {t('careTips.subscriberList')}
+            </CardTitle>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Checkbox 
+                  checked={selectAll} 
+                  onCheckedChange={handleSelectAll}
+                  id="select-all"
+                />
+                <Label htmlFor="select-all" className="text-sm cursor-pointer">
+                  {t('careTips.selectAll')} ({activeSubscriptions.length})
+                </Label>
+              </div>
+              {activeSubscriptions.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectAll(true);
+                    setSelectedSubscribers(new Set(activeSubscriptions.map((s: any) => s.id)));
+                    setSendDialogOpen(true);
+                  }}
+                  className="gap-2"
+                >
+                  <Users className="h-4 w-4" />
+                  {t('careTips.sendToAll')}
+                </Button>
+              )}
             </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="all" className="space-y-4">
+          </div>
+        </CardHeader>
+        <CardContent>
           {loadingAll ? (
-            <Card>
-              <CardContent className="p-8 text-center">
-                <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4" />
-              </CardContent>
-            </Card>
+            <div className="p-8 text-center">
+              <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4" />
+            </div>
           ) : allSubscriptions.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="p-8 text-center">
-                <Bell className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                <h3 className="font-bold mb-2">{t('careTips.noSubscribers')}</h3>
-                <p className="text-muted-foreground">{t('careTips.noSubscribersDesc')}</p>
-              </CardContent>
-            </Card>
+            <div className="p-8 text-center border border-dashed rounded-lg">
+              <Bell className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+              <h3 className="font-bold mb-2">{t('careTips.noSubscribers')}</h3>
+              <p className="text-muted-foreground">{t('careTips.noSubscribersDesc')}</p>
+            </div>
           ) : (
-            <div className="space-y-3">
-              {allSubscriptions.map((sub: any) => (
-                <Card key={sub.id} className={!sub.isSubscribed ? "opacity-60" : ""}>
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
-                          sub.isSubscribed ? "bg-green-500/20" : "bg-muted"
-                        }`}>
-                          {sub.isSubscribed ? (
-                            <Bell className="h-5 w-5 text-green-500" />
-                          ) : (
-                            <UserMinus className="h-5 w-5 text-muted-foreground" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-medium">{sub.customer?.name}</p>
-                          <div className="flex gap-2 text-sm text-muted-foreground">
-                            <span>{sub.customer?.phone}</span>
-                            <span>|</span>
-                            <span>{sub.city}</span>
-                            <span>|</span>
-                            <span>{sub.totalTipsSent} {t('careTips.tipsSent')}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Badge variant={sub.isSubscribed ? "default" : "secondary"}>
-                          {sub.isSubscribed ? t('careTips.active') : t('careTips.inactive')}
-                        </Badge>
-                        {sub.isSubscribed ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => unsubscribeMutation.mutate(sub.customerId)}
-                          >
-                            <UserMinus className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => subscribeMutation.mutate({ 
-                              customerId: sub.customerId, 
-                              city: sub.city 
-                            })}
-                          >
-                            <UserPlus className="h-4 w-4" />
-                          </Button>
+            <div className="space-y-2">
+              {allSubscriptions.map((sub: any) => {
+                const isDue = dueSubscriptions.some((d: any) => d.id === sub.id);
+                const isSelected = selectedSubscribers.has(sub.id);
+                
+                return (
+                  <div 
+                    key={sub.id} 
+                    className={`flex items-center gap-4 p-3 rounded-lg border transition-colors ${
+                      isSelected ? "bg-primary/10 border-primary" : 
+                      isDue ? "bg-amber-500/10 border-amber-500/30" : 
+                      !sub.isSubscribed ? "opacity-50 bg-muted/30" : "hover:bg-muted/50"
+                    }`}
+                    data-testid={`subscriber-row-${sub.id}`}
+                  >
+                    {sub.isSubscribed && (
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => handleSelectSubscriber(sub.id)}
+                      />
+                    )}
+                    
+                    <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                      isDue ? "bg-amber-500/20" : sub.isSubscribed ? "bg-green-500/20" : "bg-muted"
+                    }`}>
+                      {isDue ? (
+                        <Clock className="h-5 w-5 text-amber-500" />
+                      ) : sub.isSubscribed ? (
+                        <Bell className="h-5 w-5 text-green-500" />
+                      ) : (
+                        <UserMinus className="h-5 w-5 text-muted-foreground" />
+                      )}
+                    </div>
+                    
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">{sub.customer?.name}</p>
+                        {isDue && <Badge className="bg-amber-500 text-xs">{t('careTips.due')}</Badge>}
+                        {sub.customer?.vehicles?.[0]?.isHybrid && (
+                          <Badge variant="outline" className="text-xs">Hybrid</Badge>
                         )}
                       </div>
+                      <div className="flex gap-3 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Phone className="h-3 w-3" />
+                          {sub.customer?.phone}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-3 w-3" />
+                          {sub.city}
+                        </span>
+                        <span>{sub.totalTipsSent || 0} {t('careTips.tipsSent')}</span>
+                      </div>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    
+                    <div className="flex items-center gap-2">
+                      <Badge variant={sub.isSubscribed ? "default" : "secondary"}>
+                        {sub.isSubscribed ? t('careTips.active') : t('careTips.inactive')}
+                      </Badge>
+                      {sub.isSubscribed ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => unsubscribeMutation.mutate(sub.customerId)}
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => subscribeMutation.mutate({ 
+                            customerId: sub.customerId, 
+                            city: sub.city 
+                          })}
+                        >
+                          <UserPlus className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
-        </TabsContent>
-      </Tabs>
+        </CardContent>
+      </Card>
 
       <Dialog open={subscribeDialogOpen} onOpenChange={setSubscribeDialogOpen}>
         <DialogContent>
@@ -446,63 +509,165 @@ export default function CareTipsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
+      <Dialog open={sendDialogOpen} onOpenChange={setSendDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Send className="h-5 w-5" />
+              {t('careTips.sendTips')}
+            </DialogTitle>
+            <DialogDescription>
+              {selectAll 
+                ? t('careTips.sendingToAll', { count: activeSubscriptions.length })
+                : t('careTips.sendingToSelected', { count: selectedSubscribers.size })
+              }
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Tabs value={sendMode} onValueChange={(v) => setSendMode(v as "auto" | "manual")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="auto" className="gap-2">
+                <Sparkles className="h-4 w-4" />
+                {t('careTips.autoGenerate')}
+              </TabsTrigger>
+              <TabsTrigger value="manual" className="gap-2">
+                <PenLine className="h-4 w-4" />
+                {t('careTips.manualCompose')}
+              </TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="auto" className="space-y-4">
+              <div className="p-4 bg-secondary/30 rounded-lg">
+                <p className="text-sm text-muted-foreground">
+                  {t('careTips.autoGenerateDesc')}
+                </p>
+                <div className="flex gap-2 mt-3 flex-wrap">
+                  <Badge variant="outline"><CloudSun className="h-3 w-3 me-1" />{t('careTips.weatherBased')}</Badge>
+                  <Badge variant="outline"><Wind className="h-3 w-3 me-1" />{t('careTips.airQualityBased')}</Badge>
+                  <Badge variant="outline"><Car className="h-3 w-3 me-1" />{t('careTips.vehicleBased')}</Badge>
+                </div>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="manual" className="space-y-4">
+              <div className="space-y-2">
+                <Label>{t('careTips.customMessage')}</Label>
+                <Textarea
+                  value={manualMessage}
+                  onChange={(e) => setManualMessage(e.target.value)}
+                  placeholder={t('careTips.customMessagePlaceholder')}
+                  rows={5}
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label className="text-sm text-muted-foreground">{t('careTips.quickTemplates')}</Label>
+                <div className="flex flex-wrap gap-2">
+                  {templateMessages[sendLanguage as "en" | "ur"].map((template, i) => (
+                    <Button
+                      key={i}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setManualMessage(template)}
+                      className="text-xs h-auto py-1 whitespace-normal text-start"
+                    >
+                      {template.substring(0, 40)}...
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+          
+          <div className="space-y-2">
+            <Label>{t('careTips.language')}</Label>
+            <Select value={sendLanguage} onValueChange={setSendLanguage}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="en">English</SelectItem>
+                <SelectItem value="ur">اردو (Urdu)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSendDialogOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button 
+              onClick={handleBulkSend}
+              disabled={bulkSendMutation.isPending || (sendMode === "manual" && !manualMessage.trim())}
+              className="gap-2"
+            >
+              {bulkSendMutation.isPending ? (
+                <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              {t('careTips.sendNow')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={resultsDialogOpen} onOpenChange={setResultsDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <MessageCircle className="h-5 w-5" />
-              {t('careTips.messagePreview')}
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              {t('careTips.sendComplete')}
             </DialogTitle>
+            <DialogDescription>
+              {t('careTips.sendCompleteDesc', { 
+                sent: bulkResults?.totalSent || 0, 
+                total: bulkResults?.totalRequested || 0 
+              })}
+            </DialogDescription>
           </DialogHeader>
           
-          {generatedTips && (
-            <div className="space-y-4">
-              {generatedTips.weather && (
-                <div className="flex gap-4 p-3 bg-secondary/30 rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <Thermometer className="h-4 w-4 text-amber-500" />
-                    <span>{generatedTips.weather.temperature}°C</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CloudSun className="h-4 w-4 text-blue-500" />
-                    <span>{generatedTips.weather.description}</span>
-                  </div>
-                  {generatedTips.airQuality && (
-                    <div className="flex items-center gap-2">
-                      <Wind className="h-4 w-4 text-green-500" />
-                      <span>AQI: {generatedTips.airQuality.aqi}</span>
-                    </div>
-                  )}
-                </div>
-              )}
+          {bulkResults?.results && (
+            <div className="space-y-3">
+              <Button onClick={openAllWhatsAppLinks} className="w-full gap-2 bg-green-600 hover:bg-green-700">
+                <ExternalLink className="h-4 w-4" />
+                {t('careTips.openAllWhatsApp')}
+              </Button>
               
-              <div className="p-4 bg-card border rounded-lg whitespace-pre-wrap text-sm">
-                {generatedTips.message}
+              <div className="text-sm text-muted-foreground text-center">
+                {t('careTips.orOpenIndividually')}
               </div>
               
-              <div className="flex gap-2">
-                <Button 
-                  className="flex-1 gap-2"
-                  onClick={() => {
-                    window.open(generatedTips.whatsappUrl, '_blank');
-                    setPreviewDialogOpen(false);
-                  }}
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  {t('careTips.openWhatsApp')}
-                </Button>
-                <Button 
-                  variant="outline"
-                  onClick={() => {
-                    navigator.clipboard.writeText(generatedTips.message);
-                    toast({ title: t('common.copied') });
-                  }}
-                >
-                  {t('common.copy')}
-                </Button>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {bulkResults.results.map((result: any, i: number) => (
+                  <div 
+                    key={i} 
+                    className="flex items-center justify-between p-2 bg-secondary/30 rounded-lg"
+                  >
+                    <div>
+                      <p className="font-medium">{result.customerName}</p>
+                      <p className="text-sm text-muted-foreground">{result.phone}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => window.open(result.whatsappUrl, '_blank')}
+                      className="gap-1"
+                    >
+                      <MessageCircle className="h-3 w-3" />
+                      WhatsApp
+                    </Button>
+                  </div>
+                ))}
               </div>
             </div>
           )}
+          
+          <DialogFooter>
+            <Button onClick={() => setResultsDialogOpen(false)}>
+              {t('common.done')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema, insertLoyaltyRewardSchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema, insertLoyaltyRewardSchema, type CareTipsSubscription } from "@shared/schema";
 import bcrypt from "bcrypt";
 import { notificationService } from "./websocket";
 
@@ -1699,6 +1699,117 @@ export async function registerRoutes(
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // Bulk send care tips to multiple subscribers
+  app.post("/api/care-tips/bulk-send", async (req, res) => {
+    try {
+      const { subscriberIds, sendToAll, language = "en", manualMessage } = req.body;
+      
+      let targetSubscribers: CareTipsSubscription[] = [];
+      
+      if (sendToAll) {
+        targetSubscribers = await storage.getActiveCareTipsSubscriptions();
+      } else if (subscriberIds && subscriberIds.length > 0) {
+        const allSubs = await storage.getAllCareTipsSubscriptions();
+        targetSubscribers = allSubs.filter(sub => 
+          subscriberIds.includes(sub.id) && sub.isSubscribed
+        );
+      }
+      
+      if (targetSubscribers.length === 0) {
+        return res.status(400).json({ error: "No valid subscribers selected" });
+      }
+      
+      const results: Array<{
+        customerId: string;
+        customerName: string;
+        phone: string;
+        whatsappUrl: string;
+        success: boolean;
+      }> = [];
+      
+      for (const sub of targetSubscribers) {
+        try {
+          const customer = await storage.getCustomer(sub.customerId);
+          if (!customer) continue;
+          
+          const vehicles = await storage.getVehiclesByCustomer(sub.customerId);
+          const primaryVehicle = vehicles[0];
+          
+          let message: string;
+          let tips: any[] = [];
+          
+          if (manualMessage) {
+            const greeting = language === "ur" 
+              ? `السلام علیکم ${customer.name} صاحب! 🚗`
+              : `Hello ${customer.name}! 🚗`;
+            
+            const footer = language === "ur"
+              ? `\n\n---\n\n🏪 *NEWTECH AUTOS*\n📞 +92 314 2042309\n\nیہ پیغامات بند کرنے کے لیے "UNSUBSCRIBE" ٹائپ کریں`
+              : `\n\n---\n\n🏪 *NEWTECH AUTOS*\n📞 +92 314 2042309\n\nType "UNSUBSCRIBE" to stop receiving these tips`;
+            
+            message = greeting + "\n\n" + manualMessage + footer;
+          } else {
+            const weather = await careTipsService.fetchWeatherData(sub.city || "Karachi");
+            const airQuality = await careTipsService.fetchAirQualityData(sub.city || "Karachi", weather);
+            
+            tips = careTipsService.selectTipsForConditions(
+              weather,
+              airQuality,
+              primaryVehicle?.isHybrid || false
+            );
+            
+            message = careTipsService.formatCareTipsMessage(
+              tips,
+              customer.name,
+              primaryVehicle ? `${primaryVehicle.make} ${primaryVehicle.model}` : "your vehicle",
+              weather,
+              airQuality,
+              language as "en" | "ur"
+            );
+          }
+          
+          const whatsappUrl = careTipsService.generateWhatsAppUrl(customer.phone, message);
+          
+          await storage.createCareTipsLog({
+            subscriptionId: sub.id,
+            customerId: sub.customerId,
+            tipsContent: message,
+            tipsType: manualMessage ? "manual" : "auto",
+            language,
+            weatherCondition: null,
+            airQualityIndex: null,
+            whatsappStatus: "Pending"
+          });
+          
+          await storage.updateCareTipsSubscription(sub.customerId, {
+            lastTipSentAt: new Date(),
+            totalTipsSent: (sub.totalTipsSent || 0) + 1
+          });
+          
+          results.push({
+            customerId: customer.id,
+            customerName: customer.name,
+            phone: customer.phone,
+            whatsappUrl,
+            success: true
+          });
+        } catch (err) {
+          console.error(`Error sending to ${sub.customerId}:`, err);
+        }
+      }
+      
+      res.json({
+        success: true,
+        totalSent: results.length,
+        totalRequested: targetSubscribers.length,
+        results
+      });
+    } catch (error) {
+      console.error("Bulk send error:", error);
+      res.status(500).json({ error: "Failed to send bulk tips" });
     }
   });
 
