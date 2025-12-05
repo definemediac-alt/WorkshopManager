@@ -4,10 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Search, MessageCircle, Calendar, History, User, Car, FileText, ChevronRight } from "lucide-react";
+import { Search, MessageCircle, Calendar, History, User, Car, FileText, ChevronRight, QrCode, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { QRCodeSVG } from "qrcode.react";
+import { useToast } from "@/hooks/use-toast";
 import type { Customer, Vehicle, Job } from "@shared/schema";
 
 type CustomerWithDetails = Customer & {
@@ -19,6 +21,8 @@ export default function Customers() {
   const [location, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerWithDetails | null>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: customers = [], isLoading } = useQuery({
     queryKey: ["customers"],
@@ -35,6 +39,23 @@ export default function Customers() {
     queryKey: ["customer-jobs", selectedCustomer?.id],
     queryFn: () => api.customers.getJobs(selectedCustomer!.id),
     enabled: !!selectedCustomer,
+  });
+
+  const { data: qrProfile, isLoading: qrLoading } = useQuery({
+    queryKey: ["customer-qr-profile", selectedCustomer?.id],
+    queryFn: () => api.qrProfiles.getProfile(selectedCustomer!.id),
+    enabled: !!selectedCustomer,
+  });
+
+  const regenerateQrMutation = useMutation({
+    mutationFn: (customerId: string) => api.qrProfiles.regenerateToken(customerId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["customer-qr-profile"] });
+      toast({ title: "QR code regenerated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to regenerate QR code", variant: "destructive" });
+    }
   });
 
   useEffect(() => {
@@ -163,6 +184,71 @@ export default function Customers() {
                       <p className="p-3 text-sm text-muted-foreground">No service history yet</p>
                     )}
                  </div>
+               </div>
+
+               <div>
+                 <h4 className="font-display text-lg mb-3 flex items-center gap-2"><QrCode className="h-4 w-4" /> Customer QR Code</h4>
+                 {qrLoading ? (
+                   <p className="text-sm text-muted-foreground">Loading QR profile...</p>
+                 ) : qrProfile ? (
+                   <div className="border rounded-lg p-4 space-y-4">
+                     <div className="flex items-center gap-4">
+                       <div className="bg-white p-2 rounded-lg">
+                         <QRCodeSVG 
+                           value={`${window.location.origin}/verify/${qrProfile.qrToken}`}
+                           size={100}
+                           level="H"
+                         />
+                       </div>
+                       <div className="flex-1 space-y-2">
+                         <div className="flex items-center gap-2">
+                           <Badge variant="outline">ID: {qrProfile.publicId}</Badge>
+                           <Badge className={qrProfile.isActive ? "bg-green-500" : "bg-muted"}>
+                             {qrProfile.isActive ? "Active" : "Inactive"}
+                           </Badge>
+                         </div>
+                         <p className="text-sm text-muted-foreground">
+                           Total Scans: {qrProfile.totalScans}
+                         </p>
+                         {qrProfile.lastScannedAt && (
+                           <p className="text-xs text-muted-foreground">
+                             Last scanned: {new Date(qrProfile.lastScannedAt).toLocaleString()}
+                           </p>
+                         )}
+                       </div>
+                     </div>
+                     <div className="flex gap-2">
+                       <Button 
+                         size="sm" 
+                         variant="outline"
+                         onClick={() => {
+                           navigator.clipboard.writeText(`${window.location.origin}/verify/${qrProfile.qrToken}`);
+                           toast({ title: "Link copied to clipboard" });
+                         }}
+                       >
+                         <Copy className="h-4 w-4 me-1" /> Copy Link
+                       </Button>
+                       <Button 
+                         size="sm" 
+                         variant="outline"
+                         onClick={() => window.open(`/verify/${qrProfile.qrToken}`, '_blank')}
+                       >
+                         <ExternalLink className="h-4 w-4 me-1" /> Preview
+                       </Button>
+                       <Button 
+                         size="sm" 
+                         variant="destructive"
+                         onClick={() => regenerateQrMutation.mutate(selectedCustomer!.id)}
+                         disabled={regenerateQrMutation.isPending}
+                       >
+                         <RefreshCw className={`h-4 w-4 me-1 ${regenerateQrMutation.isPending ? 'animate-spin' : ''}`} /> 
+                         Regenerate
+                       </Button>
+                     </div>
+                   </div>
+                 ) : (
+                   <p className="text-sm text-muted-foreground p-4 border rounded-lg">No QR profile yet. One will be created automatically.</p>
+                 )}
                </div>
 
                <div className="flex gap-3 pt-4 border-t">
