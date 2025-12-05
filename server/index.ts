@@ -5,9 +5,12 @@ import { createServer } from "http";
 import session from "express-session";
 import { client } from "./db";
 import connectPgSimple from "connect-pg-simple";
+import { notificationService } from "./websocket";
 
 const app = express();
 const httpServer = createServer(app);
+
+notificationService.initialize(httpServer);
 
 declare module "http" {
   interface IncomingMessage {

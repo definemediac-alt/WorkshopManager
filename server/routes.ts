@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema } from "@shared/schema";
 import bcrypt from "bcrypt";
+import { notificationService } from "./websocket";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -32,6 +33,8 @@ export async function registerRoutes(
       req.session!.userId = user.id;
       req.session!.userType = "staff";
       
+      notificationService.notifyCustomersOfAdminLogin(user.username, user.id);
+      
       res.json({ success: true, user: { id: user.id, username: user.username } });
     } catch (error) {
       res.status(500).json({ error: "Login failed" });
@@ -59,6 +62,8 @@ export async function registerRoutes(
 
       req.session!.customerId = customer.id;
       req.session!.userType = "customer";
+      
+      notificationService.notifyStaffOfCustomerLogin(customer.name, customer.id);
       
       res.json({ success: true, customer: { id: customer.id, name: customer.name } });
     } catch (error) {
