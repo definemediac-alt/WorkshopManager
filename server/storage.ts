@@ -29,6 +29,10 @@ import {
   type InsertCertificateRequest,
   type ExpectedInquiry,
   type InsertExpectedInquiry,
+  type LoyaltyReward,
+  type InsertLoyaltyReward,
+  type CustomerServiceStats,
+  type InsertCustomerServiceStats,
   users,
   customers,
   vehicles,
@@ -43,7 +47,9 @@ import {
   serviceReminders,
   jobFollowups,
   certificateRequests,
-  expectedInquiries
+  expectedInquiries,
+  loyaltyRewards,
+  customerServiceStats
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -159,6 +165,21 @@ export interface IStorage {
   disableInquiryReminders(id: string): Promise<ExpectedInquiry | undefined>;
   incrementInquiryReminder(id: string): Promise<ExpectedInquiry | undefined>;
   deleteExpectedInquiry(id: string): Promise<void>;
+  
+  // Loyalty Rewards
+  getLoyaltyReward(id: string): Promise<LoyaltyReward | undefined>;
+  getLoyaltyRewardsByCustomer(customerId: string): Promise<LoyaltyReward[]>;
+  getAllLoyaltyRewards(): Promise<LoyaltyReward[]>;
+  getPendingLoyaltyRewards(): Promise<LoyaltyReward[]>;
+  getUnredeemedRewardsByCustomer(customerId: string): Promise<LoyaltyReward[]>;
+  createLoyaltyReward(reward: InsertLoyaltyReward): Promise<LoyaltyReward>;
+  updateLoyaltyReward(id: string, data: Partial<InsertLoyaltyReward>): Promise<LoyaltyReward | undefined>;
+  redeemLoyaltyReward(id: string, jobId: string): Promise<LoyaltyReward | undefined>;
+  
+  // Customer Service Stats
+  getCustomerServiceStats(customerId: string): Promise<CustomerServiceStats | undefined>;
+  incrementCustomerServices(customerId: string, vehicleId?: string): Promise<{ stats: CustomerServiceStats; newReward: LoyaltyReward | null }>;
+  getAllCustomerServiceStats(): Promise<CustomerServiceStats[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -731,6 +752,121 @@ export class DbStorage implements IStorage {
 
   async deleteExpectedInquiry(id: string): Promise<void> {
     await db.delete(expectedInquiries).where(eq(expectedInquiries.id, id));
+  }
+
+  // Loyalty Rewards Methods
+  async getLoyaltyReward(id: string): Promise<LoyaltyReward | undefined> {
+    const [reward] = await db.select().from(loyaltyRewards).where(eq(loyaltyRewards.id, id));
+    return reward;
+  }
+
+  async getLoyaltyRewardsByCustomer(customerId: string): Promise<LoyaltyReward[]> {
+    return await db.select().from(loyaltyRewards)
+      .where(eq(loyaltyRewards.customerId, customerId))
+      .orderBy(desc(loyaltyRewards.earnedAt));
+  }
+
+  async getAllLoyaltyRewards(): Promise<LoyaltyReward[]> {
+    return await db.select().from(loyaltyRewards).orderBy(desc(loyaltyRewards.earnedAt));
+  }
+
+  async getPendingLoyaltyRewards(): Promise<LoyaltyReward[]> {
+    return await db.select().from(loyaltyRewards)
+      .where(sql`${loyaltyRewards.status} IN ('Earned', 'Notified')`)
+      .orderBy(desc(loyaltyRewards.earnedAt));
+  }
+
+  async getUnredeemedRewardsByCustomer(customerId: string): Promise<LoyaltyReward[]> {
+    return await db.select().from(loyaltyRewards)
+      .where(and(
+        eq(loyaltyRewards.customerId, customerId),
+        sql`${loyaltyRewards.status} IN ('Earned', 'Notified')`
+      ))
+      .orderBy(desc(loyaltyRewards.earnedAt));
+  }
+
+  async createLoyaltyReward(reward: InsertLoyaltyReward): Promise<LoyaltyReward> {
+    const [created] = await db.insert(loyaltyRewards).values(reward).returning();
+    return created;
+  }
+
+  async updateLoyaltyReward(id: string, data: Partial<InsertLoyaltyReward>): Promise<LoyaltyReward | undefined> {
+    const [reward] = await db.update(loyaltyRewards).set(data).where(eq(loyaltyRewards.id, id)).returning();
+    return reward;
+  }
+
+  async redeemLoyaltyReward(id: string, jobId: string): Promise<LoyaltyReward | undefined> {
+    const [reward] = await db.update(loyaltyRewards).set({
+      status: 'Redeemed',
+      redeemedAt: new Date(),
+      redeemedJobId: jobId
+    }).where(eq(loyaltyRewards.id, id)).returning();
+    
+    // Update customer stats
+    if (reward) {
+      await db.update(customerServiceStats).set({
+        totalRewardsRedeemed: sql`${customerServiceStats.totalRewardsRedeemed} + 1`,
+        updatedAt: new Date()
+      }).where(eq(customerServiceStats.customerId, reward.customerId));
+    }
+    
+    return reward;
+  }
+
+  // Customer Service Stats Methods
+  async getCustomerServiceStats(customerId: string): Promise<CustomerServiceStats | undefined> {
+    const [stats] = await db.select().from(customerServiceStats)
+      .where(eq(customerServiceStats.customerId, customerId));
+    return stats;
+  }
+
+  async getAllCustomerServiceStats(): Promise<CustomerServiceStats[]> {
+    return await db.select().from(customerServiceStats)
+      .orderBy(desc(customerServiceStats.totalServices));
+  }
+
+  async incrementCustomerServices(customerId: string, vehicleId?: string): Promise<{ stats: CustomerServiceStats; newReward: LoyaltyReward | null }> {
+    // Get or create customer stats
+    let stats = await this.getCustomerServiceStats(customerId);
+    
+    if (!stats) {
+      // Create new stats record
+      const [newStats] = await db.insert(customerServiceStats).values({
+        customerId,
+        totalServices: 1,
+        lastServiceDate: new Date()
+      }).returning();
+      stats = newStats;
+    } else {
+      // Increment existing stats
+      const [updatedStats] = await db.update(customerServiceStats).set({
+        totalServices: stats.totalServices + 1,
+        lastServiceDate: new Date(),
+        updatedAt: new Date()
+      }).where(eq(customerServiceStats.customerId, customerId)).returning();
+      stats = updatedStats;
+    }
+
+    // Check if eligible for reward (every 10th service)
+    let newReward: LoyaltyReward | null = null;
+    if (stats.totalServices % 10 === 0) {
+      // Create a new loyalty reward
+      newReward = await this.createLoyaltyReward({
+        customerId,
+        vehicleId: vehicleId || undefined,
+        serviceNumber: stats.totalServices,
+        rewardType: 'Free General Service',
+        status: 'Earned'
+      });
+      
+      // Update rewards count
+      await db.update(customerServiceStats).set({
+        totalRewardsEarned: stats.totalRewardsEarned + 1,
+        updatedAt: new Date()
+      }).where(eq(customerServiceStats.customerId, customerId));
+    }
+
+    return { stats, newReward };
   }
 }
 

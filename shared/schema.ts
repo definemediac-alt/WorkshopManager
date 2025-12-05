@@ -348,3 +348,55 @@ export const insertExpectedInquirySchema = createInsertSchema(expectedInquiries)
 
 export type InsertExpectedInquiry = z.infer<typeof insertExpectedInquirySchema>;
 export type ExpectedInquiry = typeof expectedInquiries.$inferSelect;
+
+// Loyalty Rewards - Every 10th service is free
+export const loyaltyRewards = pgTable("loyalty_rewards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  vehicleId: varchar("vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  serviceNumber: integer("service_number").notNull(), // Which service number earned this (10, 20, 30, etc.)
+  rewardType: text("reward_type").notNull().default("Free General Service"), // Type of reward
+  status: text("status").notNull().default("Earned"), // Earned, Notified, Redeemed, Expired
+  // WhatsApp notification tracking
+  whatsappStatus: text("whatsapp_status").default("Not Sent"), // Not Sent, Sent, Failed
+  whatsappSentAt: timestamp("whatsapp_sent_at"),
+  whatsappMessage: text("whatsapp_message"),
+  // Redemption tracking
+  redeemedAt: timestamp("redeemed_at"),
+  redeemedJobId: varchar("redeemed_job_id").references(() => jobs.id, { onDelete: "set null" }),
+  // Admin notification tracking
+  adminNotified: boolean("admin_notified").default(false).notNull(),
+  adminNotifiedAt: timestamp("admin_notified_at"),
+  // Timestamps
+  earnedAt: timestamp("earned_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at"), // Optional expiry date
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertLoyaltyRewardSchema = createInsertSchema(loyaltyRewards).omit({ 
+  id: true, 
+  createdAt: true,
+  earnedAt: true,
+});
+
+export type InsertLoyaltyReward = z.infer<typeof insertLoyaltyRewardSchema>;
+export type LoyaltyReward = typeof loyaltyRewards.$inferSelect;
+
+// Customer Service Stats - Tracks total services per customer
+export const customerServiceStats = pgTable("customer_service_stats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }).unique(),
+  totalServices: integer("total_services").notNull().default(0),
+  totalRewardsEarned: integer("total_rewards_earned").notNull().default(0),
+  totalRewardsRedeemed: integer("total_rewards_redeemed").notNull().default(0),
+  lastServiceDate: timestamp("last_service_date"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCustomerServiceStatsSchema = createInsertSchema(customerServiceStats).omit({ 
+  id: true, 
+  updatedAt: true,
+});
+
+export type InsertCustomerServiceStats = z.infer<typeof insertCustomerServiceStatsSchema>;
+export type CustomerServiceStats = typeof customerServiceStats.$inferSelect;
