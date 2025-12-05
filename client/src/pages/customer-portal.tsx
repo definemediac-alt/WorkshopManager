@@ -197,12 +197,13 @@ export default function CustomerPortal() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border px-4 py-3 flex justify-between items-center">
-        <div className="flex items-center gap-2">
-          <img src={workshopConfig.logo} alt={workshopConfig.name} className="h-8 w-8 rounded" />
-          <span className="font-display font-bold text-lg text-primary">{workshopConfig.name}</span>
-        </div>
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border px-4 py-3">
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <img src={workshopConfig.logo} alt={workshopConfig.name} className="h-8 w-8 rounded" />
+            <span className="font-display font-bold text-lg text-primary">{workshopConfig.name}</span>
+          </div>
+          <div className="flex items-center gap-2">
           {/* SOS Emergency Button */}
           <Button
             variant="destructive"
@@ -330,21 +331,47 @@ export default function CustomerPortal() {
           <Button variant="ghost" size="icon" onClick={() => logoutMutation.mutate()}>
             <LogOut className="h-5 w-5" />
           </Button>
+          </div>
         </div>
       </header>
 
       <main className="p-4 md:p-6 max-w-4xl mx-auto space-y-6 pb-24">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary">
-            {customer.name.charAt(0)}
-          </div>
-          <div>
-            <h1 className="text-2xl font-display font-bold">{customer.name}</h1>
-            <p className="text-sm text-muted-foreground flex items-center gap-2">
-              <Phone className="h-3 w-3" /> {customer.phone}
-            </p>
-          </div>
-        </div>
+        {/* Customer Profile Card */}
+        <Card className="border-primary/30 bg-gradient-to-r from-primary/5 to-card overflow-hidden">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="h-16 w-16 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-bold text-primary border-2 border-primary/50">
+                {customer.name.charAt(0)}
+              </div>
+              <div className="flex-1">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">Welcome to Your Dashboard</p>
+                <h1 className="text-xl font-display font-bold text-primary">{customer.name}</h1>
+                <div className="flex flex-wrap gap-3 mt-1">
+                  <p className="text-sm text-muted-foreground flex items-center gap-1">
+                    <Phone className="h-3 w-3" /> {customer.phone}
+                  </p>
+                  {qrProfileData && (
+                    <Badge variant="outline" className="text-primary border-primary/50 font-mono">
+                      ID: {qrProfileData.publicId}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              {qrProfileData && (
+                <div className="hidden sm:block">
+                  <div className="bg-white p-1.5 rounded-lg shadow-sm">
+                    <QRCodeSVG 
+                      value={`${window.location.origin}/verify/${qrProfileData.qrToken}`}
+                      size={60}
+                      level="M"
+                    />
+                  </div>
+                  <p className="text-[10px] text-center text-muted-foreground mt-1">Your QR</p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {activeJob && (
           <Card className="border-primary/50 bg-gradient-to-br from-primary/10 to-card overflow-hidden">
@@ -439,7 +466,7 @@ export default function CustomerPortal() {
                   {10 - ((loyaltyData?.stats?.totalServices || completedJobs) % 10)} {t('portal.servicesUntilFree')}
                 </p>
               </div>
-              {loyaltyData?.stats?.totalRewards > 0 && (
+              {loyaltyData?.stats && loyaltyData.stats.totalRewards > 0 && (
                 <div className="text-center px-4 border-s border-border">
                   <div className="flex items-center gap-1 text-amber-500">
                     <Trophy className="h-4 w-4" />
@@ -450,7 +477,7 @@ export default function CustomerPortal() {
               )}
             </div>
             
-            {loyaltyData?.rewards?.filter((r: any) => r.status === "Earned").length > 0 && (
+            {loyaltyData?.rewards && loyaltyData.rewards.filter((r: any) => r.status === "Earned").length > 0 && (
               <div className="mt-4 pt-4 border-t border-amber-500/20">
                 <div className="flex items-center gap-2 text-amber-500">
                   <Sparkles className="h-4 w-4" />
