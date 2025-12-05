@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema, insertLoyaltyRewardSchema } from "@shared/schema";
 import bcrypt from "bcrypt";
 import { notificationService } from "./websocket";
 
@@ -1300,6 +1300,166 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete inquiry" });
+    }
+  });
+
+  // Loyalty Rewards Routes
+  app.get("/api/loyalty/rewards", async (req, res) => {
+    try {
+      const rewards = await storage.getAllLoyaltyRewards();
+      // Enrich with customer data
+      const enrichedRewards = await Promise.all(rewards.map(async (reward) => {
+        const customer = await storage.getCustomer(reward.customerId);
+        const vehicle = reward.vehicleId ? await storage.getVehicle(reward.vehicleId) : null;
+        return {
+          ...reward,
+          customer: customer ? { id: customer.id, name: customer.name, phone: customer.phone } : null,
+          vehicle: vehicle ? { id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate } : null
+        };
+      }));
+      res.json(enrichedRewards);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch rewards" });
+    }
+  });
+
+  app.get("/api/loyalty/rewards/pending", async (req, res) => {
+    try {
+      const rewards = await storage.getPendingLoyaltyRewards();
+      const enrichedRewards = await Promise.all(rewards.map(async (reward) => {
+        const customer = await storage.getCustomer(reward.customerId);
+        const vehicle = reward.vehicleId ? await storage.getVehicle(reward.vehicleId) : null;
+        return {
+          ...reward,
+          customer: customer ? { id: customer.id, name: customer.name, phone: customer.phone } : null,
+          vehicle: vehicle ? { id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate } : null
+        };
+      }));
+      res.json(enrichedRewards);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending rewards" });
+    }
+  });
+
+  app.get("/api/loyalty/customer/:customerId", async (req, res) => {
+    try {
+      const rewards = await storage.getLoyaltyRewardsByCustomer(req.params.customerId);
+      const stats = await storage.getCustomerServiceStats(req.params.customerId);
+      res.json({ rewards, stats });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customer loyalty data" });
+    }
+  });
+
+  app.get("/api/loyalty/customer/:customerId/unredeemed", async (req, res) => {
+    try {
+      const rewards = await storage.getUnredeemedRewardsByCustomer(req.params.customerId);
+      res.json(rewards);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch unredeemed rewards" });
+    }
+  });
+
+  app.get("/api/loyalty/stats", async (req, res) => {
+    try {
+      const allStats = await storage.getAllCustomerServiceStats();
+      const enrichedStats = await Promise.all(allStats.map(async (stats) => {
+        const customer = await storage.getCustomer(stats.customerId);
+        return {
+          ...stats,
+          customer: customer ? { id: customer.id, name: customer.name, phone: customer.phone } : null
+        };
+      }));
+      res.json(enrichedStats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch loyalty stats" });
+    }
+  });
+
+  app.post("/api/loyalty/rewards/:id/notify", async (req, res) => {
+    try {
+      const reward = await storage.getLoyaltyReward(req.params.id);
+      if (!reward) {
+        return res.status(404).json({ error: "Reward not found" });
+      }
+      
+      const customer = await storage.getCustomer(reward.customerId);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+
+      // Generate WhatsApp message
+      const message = `Congratulations ${customer.name}! You've earned a FREE General Service at Newtech Autos as a reward for your ${reward.serviceNumber}th service with us! Visit us to redeem your complimentary service. Thank you for your loyalty!`;
+      
+      // Update reward status
+      const updatedReward = await storage.updateLoyaltyReward(req.params.id, {
+        status: 'Notified',
+        whatsappStatus: 'Sent',
+        whatsappSentAt: new Date(),
+        whatsappMessage: message,
+        adminNotified: true,
+        adminNotifiedAt: new Date()
+      });
+
+      // Generate WhatsApp URL for easy sending
+      const whatsappUrl = `https://wa.me/${customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
+
+      res.json({
+        success: true,
+        reward: updatedReward,
+        whatsappUrl,
+        message
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to send notification" });
+    }
+  });
+
+  app.post("/api/loyalty/rewards/:id/redeem", async (req, res) => {
+    try {
+      const { jobId } = req.body;
+      if (!jobId) {
+        return res.status(400).json({ error: "Job ID required for redemption" });
+      }
+      
+      const reward = await storage.redeemLoyaltyReward(req.params.id, jobId);
+      if (!reward) {
+        return res.status(404).json({ error: "Reward not found" });
+      }
+      
+      res.json({ success: true, reward });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to redeem reward" });
+    }
+  });
+
+  // Track completed services and auto-generate rewards
+  app.post("/api/loyalty/track-service", async (req, res) => {
+    try {
+      const { customerId, vehicleId, jobId } = req.body;
+      if (!customerId) {
+        return res.status(400).json({ error: "Customer ID required" });
+      }
+
+      const result = await storage.incrementCustomerServices(customerId, vehicleId);
+      
+      // If a new reward was earned, notify admin via WebSocket
+      if (result.newReward) {
+        const customer = await storage.getCustomer(customerId);
+        notificationService.notifyAdminsOfNewReward(
+          customer?.name || 'Customer',
+          result.newReward.serviceNumber
+        );
+      }
+
+      res.json({
+        success: true,
+        stats: result.stats,
+        newReward: result.newReward,
+        nextRewardAt: Math.ceil(result.stats.totalServices / 10) * 10
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to track service" });
     }
   });
 

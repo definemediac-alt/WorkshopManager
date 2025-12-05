@@ -100,6 +100,19 @@ class NotificationService {
     this.broadcastToUserType("customer", notification);
   }
 
+  notifyAdminsOfNewReward(customerName: string, serviceNumber: number) {
+    const notification = {
+      type: "loyalty_reward_earned",
+      message: `${customerName} has earned a FREE General Service! (${serviceNumber}th service milestone)`,
+      customerName,
+      serviceNumber,
+      rewardType: "Free General Service",
+      timestamp: new Date().toISOString()
+    };
+
+    this.broadcastToUserType("staff", notification);
+  }
+
   private broadcastToUserType(userType: "staff" | "customer", notification: object) {
     const message = JSON.stringify(notification);
     let sentCount = 0;
