@@ -72,7 +72,7 @@ export default function Sticker() {
                   </div>
 
                   <div className="bg-black text-white w-[120px] flex flex-col items-center justify-center p-2 z-10 relative">
-                     <p className="text-[4px] uppercase font-bold mb-1">View Report</p>
+                     <p className="text-[6px] uppercase font-bold mb-1 whitespace-nowrap">Car Report</p>
                      <div className="bg-white p-1 rounded">
                        <QRCodeSVG value={`vehicle:${customer.plate}`} size={55} />
                      </div>
