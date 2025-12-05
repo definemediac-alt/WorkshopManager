@@ -352,6 +352,29 @@ export async function registerRoutes(
     }
   });
 
+  // Checkout job - mark vehicle as left the workshop
+  app.post("/api/jobs/:id/checkout", async (req, res) => {
+    try {
+      const job = await storage.checkOutJob(req.params.id);
+      if (!job) {
+        return res.status(404).json({ error: "Job not found" });
+      }
+      
+      // Add timeline entry for checkout
+      await storage.createJobTimeline({
+        jobId: job.id,
+        status: 'Checked Out',
+        title: 'Vehicle Checked Out',
+        description: 'Vehicle has left the workshop',
+        technicianId: job.technicianId,
+      });
+      
+      res.json(job);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to checkout job" });
+    }
+  });
+
   app.post("/api/jobs/:id/timeline", async (req, res) => {
     try {
       const validData = insertJobTimelineSchema.parse({

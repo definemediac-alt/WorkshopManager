@@ -135,6 +135,11 @@ export const api = {
         method: "POST",
         body: JSON.stringify(data),
       }),
+    
+    checkout: (id: string): Promise<Job> =>
+      fetchAPI(`/jobs/${id}/checkout`, {
+        method: "POST",
+      }),
   },
 
   inspections: {
