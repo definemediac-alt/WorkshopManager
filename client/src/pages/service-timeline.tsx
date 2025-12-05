@@ -7,13 +7,15 @@ import { Progress } from "@/components/ui/progress";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Clock, User, Wrench, CheckCircle, Car, Send, MessageCircle } from "lucide-react";
+import { Clock, User, Wrench, CheckCircle, Car, Send, MessageCircle, LogOut, Calendar } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { Job, Technician } from "@shared/schema";
 
 export default function ServiceTimelinePage() {
   const [selectedJobId, setSelectedJobId] = useState<string>("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const { data: jobs = [] } = useQuery({
     queryKey: ["jobs"],
@@ -43,11 +45,21 @@ export default function ServiceTimelinePage() {
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
       queryClient.invalidateQueries({ queryKey: ["job-timeline", selectedJobId] });
       queryClient.invalidateQueries({ queryKey: ["job", selectedJobId] });
-      toast({ title: "Updated", description: "Job updated successfully" });
+      toast({ title: t("timeline.updated"), description: t("timeline.jobUpdated") });
     },
   });
 
-  const activeJobs = jobs.filter(j => j.status !== "Job Done");
+  const checkoutMutation = useMutation({
+    mutationFn: (id: string) => api.jobs.checkout(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["job-timeline", selectedJobId] });
+      queryClient.invalidateQueries({ queryKey: ["job", selectedJobId] });
+      toast({ title: t("timeline.checkedOut"), description: t("timeline.vehicleLeft") });
+    },
+  });
+
+  const activeJobs = jobs.filter(j => j.status !== "Checked Out");
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -56,6 +68,7 @@ export default function ServiceTimelinePage() {
       case "Work In Progress": return <Wrench className="h-4 w-4" />;
       case "Quality Check": return <CheckCircle className="h-4 w-4" />;
       case "Job Done": return <CheckCircle className="h-4 w-4" />;
+      case "Checked Out": return <LogOut className="h-4 w-4" />;
       default: return <Clock className="h-4 w-4" />;
     }
   };
@@ -67,6 +80,7 @@ export default function ServiceTimelinePage() {
       case "Work In Progress": return "bg-amber-500";
       case "Quality Check": return "bg-purple-500";
       case "Job Done": return "bg-green-500";
+      case "Checked Out": return "bg-gray-500";
       default: return "bg-gray-500";
     }
   };
@@ -137,48 +151,93 @@ export default function ServiceTimelinePage() {
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4 p-4 bg-secondary/20 rounded-lg">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Assigned Technician</p>
-                    <Select
-                      value={selectedJob?.technicianId || ""}
-                      onValueChange={(value) => updateJobMutation.mutate({
-                        id: selectedJobId,
-                        data: { technicianId: value }
-                      })}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Assign technician" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {technicians.map(tech => (
-                          <SelectItem key={tech.id} value={tech.id}>
-                            {tech.name} ({tech.specialization || "General"})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4 p-4 bg-secondary/20 rounded-lg">
+                    <div>
+                      <p className="text-xs text-muted-foreground">{t("timeline.assignedTechnician")}</p>
+                      <Select
+                        value={selectedJob?.technicianId || ""}
+                        onValueChange={(value) => updateJobMutation.mutate({
+                          id: selectedJobId,
+                          data: { technicianId: value }
+                        })}
+                      >
+                        <SelectTrigger className="mt-1">
+                          <SelectValue placeholder={t("timeline.assignTechnician")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {technicians.map(tech => (
+                            <SelectItem key={tech.id} value={tech.id}>
+                              {tech.name} ({tech.specialization || "General"})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">{t("timeline.currentStatus")}</p>
+                      <Select
+                        value={selectedJob?.status || ""}
+                        onValueChange={(value) => updateJobMutation.mutate({
+                          id: selectedJobId,
+                          data: { status: value, progress: value === "Job Done" ? 100 : undefined }
+                        })}
+                        disabled={selectedJob?.status === "Checked Out"}
+                      >
+                        <SelectTrigger className="mt-1">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Checked In">{t("timeline.checkedIn")}</SelectItem>
+                          <SelectItem value="Initial Inspection">{t("timeline.initialInspection")}</SelectItem>
+                          <SelectItem value="Work In Progress">{t("timeline.workInProgress")}</SelectItem>
+                          <SelectItem value="Quality Check">{t("timeline.qualityCheck")}</SelectItem>
+                          <SelectItem value="Job Done">{t("timeline.jobDone")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Current Status</p>
-                    <Select
-                      value={selectedJob?.status || ""}
-                      onValueChange={(value) => updateJobMutation.mutate({
-                        id: selectedJobId,
-                        data: { status: value, progress: value === "Job Done" ? 100 : undefined }
-                      })}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Checked In">Checked In</SelectItem>
-                        <SelectItem value="Initial Inspection">Initial Inspection</SelectItem>
-                        <SelectItem value="Work In Progress">Work In Progress</SelectItem>
-                        <SelectItem value="Quality Check">Quality Check</SelectItem>
-                        <SelectItem value="Job Done">Job Done</SelectItem>
-                      </SelectContent>
-                    </Select>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-primary/5 rounded-lg border border-primary/10">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-blue-500" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">{t("timeline.checkInTime")}</p>
+                        <p className="text-sm font-medium">
+                          {selectedJob?.checkInDate ? new Date(selectedJob.checkInDate).toLocaleString() : '-'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <LogOut className="h-4 w-4 text-gray-500" />
+                      <div>
+                        <p className="text-xs text-muted-foreground">{t("timeline.checkOutTime")}</p>
+                        <p className="text-sm font-medium">
+                          {selectedJob?.checkOutDate ? new Date(selectedJob.checkOutDate).toLocaleString() : '-'}
+                        </p>
+                      </div>
+                    </div>
+                    {selectedJob?.status === "Job Done" && !selectedJob?.checkOutDate && (
+                      <div className="col-span-2 flex items-center justify-end">
+                        <Button 
+                          onClick={() => checkoutMutation.mutate(selectedJobId)}
+                          disabled={checkoutMutation.isPending}
+                          className="gap-2 bg-green-600 hover:bg-green-700"
+                          data-testid="button-checkout"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          {t("timeline.checkoutVehicle")}
+                        </Button>
+                      </div>
+                    )}
+                    {selectedJob?.checkOutDate && (
+                      <div className="col-span-2 flex items-center justify-end">
+                        <Badge variant="outline" className="text-green-500 border-green-500/30 gap-1">
+                          <CheckCircle className="h-3 w-3" />
+                          {t("timeline.vehicleReleased")}
+                        </Badge>
+                      </div>
+                    )}
                   </div>
                 </div>
 
