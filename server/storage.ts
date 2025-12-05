@@ -301,6 +301,22 @@ export class DbStorage implements IStorage {
 
   async createCustomer(insertCustomer: InsertCustomer): Promise<Customer> {
     const [customer] = await db.insert(customers).values(insertCustomer).returning();
+    
+    // Auto-generate QR profile for new customer
+    try {
+      const publicId = await this.getNextPublicId();
+      const qrToken = crypto.randomUUID().replace(/-/g, '');
+      await db.insert(customerQrProfiles).values({
+        customerId: customer.id,
+        publicId,
+        qrToken,
+        isActive: true,
+        publicAccessEnabled: true
+      });
+    } catch (err) {
+      console.error('Failed to create QR profile for customer:', err);
+    }
+    
     return customer;
   }
 
