@@ -127,7 +127,7 @@ export default function CustomerPortal() {
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border px-4 py-3 flex justify-between items-center">
         <div className="flex items-center gap-2">
           <img src={logo} alt="Logo" className="h-8 w-8 rounded" />
-          <span className="font-display font-bold text-lg text-primary">AUTOTECH</span>
+          <span className="font-display font-bold text-lg text-primary">NEWTECH AUTOS</span>
         </div>
         <div className="flex items-center gap-2">
           <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>

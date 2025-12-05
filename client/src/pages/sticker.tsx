@@ -62,9 +62,10 @@ export default function Sticker() {
                   <div className="p-3 flex-1 flex flex-col justify-between z-10 pl-5">
                     <div className="flex items-center gap-2">
                        <img src={logo} className="h-6 w-6 grayscale" />
-                       <span className="font-display font-bold text-lg tracking-wider">AUTOTECH</span>
+                       <span className="font-display font-bold text-sm tracking-wider">NEWTECH AUTOS</span>
                     </div>
                     <div>
+                       <p className="text-[8px] uppercase font-bold text-gray-400">Maintained by Newtech Autos</p>
                        <p className="text-[10px] uppercase font-bold text-gray-500">Next Service</p>
                        <p className="font-mono font-bold text-xl">JAN 2026</p>
                     </div>
@@ -79,7 +80,7 @@ export default function Sticker() {
 
                   {/* Watermark effect */}
                   <div className="absolute inset-0 opacity-5 pointer-events-none flex items-center justify-center overflow-hidden">
-                     <span className="text-6xl font-black -rotate-12 scale-150">AUTOTECH</span>
+                     <span className="text-5xl font-black -rotate-12 scale-150">NEWTECH</span>
                   </div>
                </div>
             </div>
@@ -97,7 +98,7 @@ export default function Sticker() {
                 <div className="border-4 border-double border-primary/20 p-6 relative">
                    <div className="text-center space-y-2 mb-8">
                       <h2 className="text-3xl font-display font-bold text-primary">CERTIFICATE OF INSPECTION</h2>
-                      <p className="text-muted-foreground tracking-widest uppercase text-sm">AutoTech Workshops Verified</p>
+                      <p className="text-muted-foreground tracking-widest uppercase text-sm">Newtech Autos Verified</p>
                    </div>
 
                    <div className="grid grid-cols-2 gap-8 mb-8">

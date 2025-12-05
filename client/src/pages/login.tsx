@@ -62,7 +62,7 @@ export default function Login() {
           <div className="mx-auto w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-2">
              <img src={logo} alt="Logo" className="w-10 h-10" />
           </div>
-          <CardTitle className="text-3xl font-display font-bold tracking-wider">AUTOTECH</CardTitle>
+          <CardTitle className="text-3xl font-display font-bold tracking-wider">NEWTECH AUTOS</CardTitle>
           <CardDescription>Workshop Management System</CardDescription>
         </CardHeader>
         <CardContent className="p-6 pt-2">

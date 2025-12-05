@@ -97,7 +97,7 @@ async function networkFirst(request) {
 
 self.addEventListener('push', (event) => {
   const data = event.data?.json() ?? {};
-  const title = data.title || 'AutoTech Notification';
+  const title = data.title || 'Newtech Autos';
   const options = {
     body: data.body || 'You have a new notification',
     icon: '/icons/icon-192x192.png',

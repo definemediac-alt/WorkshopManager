@@ -30,8 +30,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-50">
         <div className="flex items-center gap-2">
-          <img src={logo} alt="AutoTech Logo" className="h-8 w-8 rounded-md" />
-          <span className="font-display font-bold text-lg tracking-wider">AUTOTECH</span>
+          <img src={logo} alt="Newtech Autos Logo" className="h-8 w-8 rounded-md" />
+          <span className="font-display font-bold text-lg tracking-wider">NEWTECH AUTOS</span>
         </div>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
@@ -41,8 +41,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </SheetTrigger>
           <SheetContent side="left" className="bg-card border-r border-border p-0">
             <div className="p-6 flex items-center gap-3 border-b border-border">
-              <img src={logo} alt="AutoTech Logo" className="h-10 w-10 rounded-md" />
-              <span className="font-display font-bold text-xl tracking-wider text-primary">AUTOTECH</span>
+              <img src={logo} alt="Newtech Autos Logo" className="h-10 w-10 rounded-md" />
+              <span className="font-display font-bold text-xl tracking-wider text-primary">NEWTECH AUTOS</span>
             </div>
             <nav className="flex flex-col p-4 gap-2">
               {navItems.map((item) => (
@@ -69,9 +69,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card/30 h-screen sticky top-0">
         <div className="p-6 flex items-center gap-3 border-b border-border">
-          <img src={logo} alt="AutoTech Logo" className="h-10 w-10 rounded-md shadow-lg" />
+          <img src={logo} alt="Newtech Autos Logo" className="h-10 w-10 rounded-md shadow-lg" />
           <div>
-            <h1 className="font-display font-bold text-xl tracking-wider text-primary leading-none">AUTOTECH</h1>
+            <h1 className="font-display font-bold text-xl tracking-wider text-primary leading-none">NEWTECH AUTOS</h1>
             <p className="text-xs text-muted-foreground font-sans">Workshop Manager</p>
           </div>
         </div>

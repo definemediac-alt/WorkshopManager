@@ -1,8 +1,8 @@
-# AutoTech Workshop Manager
+# Newtech Autos Workshop Manager
 
 ## Overview
 
-AutoTech Workshop Manager is a comprehensive Progressive Web Application (PWA) designed for automotive workshop management. The system provides end-to-end workflow management from vehicle inspection through quotation, invoicing, and customer follow-up. Built with a mobile-first approach, it's optimized for Android and iOS platforms while maintaining full desktop functionality.
+Newtech Autos Workshop Manager is a comprehensive Progressive Web Application (PWA) designed for automotive workshop management. The system provides end-to-end workflow management from vehicle inspection through quotation, invoicing, and customer follow-up. Built with a mobile-first approach, it's optimized for Android and iOS platforms while maintaining full desktop functionality.
 
 The application serves two primary user types:
 - **Workshop Staff**: Full administrative access to manage inspections, jobs, customers, inventory, and technicians

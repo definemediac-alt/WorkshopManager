@@ -1,6 +1,6 @@
 {
-  "name": "AutoTech Workshop Manager",
-  "short_name": "AutoTech",
+  "name": "Newtech Autos",
+  "short_name": "Newtech",
   "description": "Comprehensive automotive workshop management system for inspections, service tracking, invoicing, and customer management",
   "start_url": "/",
   "display": "standalone",

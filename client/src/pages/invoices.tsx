@@ -275,7 +275,7 @@ export default function Invoices() {
                    <CardContent className="p-4">
                       <h4 className="font-bold mb-2 text-sm">Customer Note</h4>
                       <p className="text-xs text-muted-foreground">
-                         Thank you for choosing AutoTech. Please review the detailed report via QR code for transparency on parts replaced.
+                         Thank you for choosing Newtech Autos. Please review the detailed report via QR code for transparency on parts replaced.
                       </p>
                    </CardContent>
                 </Card>
