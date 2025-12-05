@@ -27,6 +27,8 @@ import {
   type InsertJobFollowup,
   type CertificateRequest,
   type InsertCertificateRequest,
+  type ExpectedInquiry,
+  type InsertExpectedInquiry,
   users,
   customers,
   vehicles,
@@ -40,7 +42,8 @@ import {
   vehicleStickers,
   serviceReminders,
   jobFollowups,
-  certificateRequests
+  certificateRequests,
+  expectedInquiries
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -143,6 +146,18 @@ export interface IStorage {
   getAllCertificateRequests(): Promise<CertificateRequest[]>;
   createCertificateRequest(request: InsertCertificateRequest): Promise<CertificateRequest>;
   updateCertificateRequest(id: string, data: Partial<InsertCertificateRequest>): Promise<CertificateRequest | undefined>;
+  
+  // Expected Customer Inquiries
+  getExpectedInquiry(id: string): Promise<ExpectedInquiry | undefined>;
+  getAllExpectedInquiries(): Promise<ExpectedInquiry[]>;
+  getPendingInquiries(): Promise<ExpectedInquiry[]>;
+  getInquiriesNeedingReminder(): Promise<ExpectedInquiry[]>;
+  createExpectedInquiry(inquiry: InsertExpectedInquiry): Promise<ExpectedInquiry>;
+  updateExpectedInquiry(id: string, data: Partial<InsertExpectedInquiry>): Promise<ExpectedInquiry | undefined>;
+  markInquiryVisited(id: string): Promise<ExpectedInquiry | undefined>;
+  disableInquiryReminders(id: string): Promise<ExpectedInquiry | undefined>;
+  incrementInquiryReminder(id: string): Promise<ExpectedInquiry | undefined>;
+  deleteExpectedInquiry(id: string): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -621,6 +636,92 @@ export class DbStorage implements IStorage {
   async updateCertificateRequest(id: string, data: Partial<InsertCertificateRequest>): Promise<CertificateRequest | undefined> {
     const [certRequest] = await db.update(certificateRequests).set(data).where(eq(certificateRequests.id, id)).returning();
     return certRequest;
+  }
+
+  // Expected Customer Inquiries implementation
+  async getExpectedInquiry(id: string): Promise<ExpectedInquiry | undefined> {
+    const [inquiry] = await db.select().from(expectedInquiries).where(eq(expectedInquiries.id, id));
+    return inquiry;
+  }
+
+  async getAllExpectedInquiries(): Promise<ExpectedInquiry[]> {
+    return await db.select().from(expectedInquiries).orderBy(desc(expectedInquiries.createdAt));
+  }
+
+  async getPendingInquiries(): Promise<ExpectedInquiry[]> {
+    return await db.select().from(expectedInquiries)
+      .where(eq(expectedInquiries.status, 'Pending'))
+      .orderBy(desc(expectedInquiries.createdAt));
+  }
+
+  async getInquiriesNeedingReminder(): Promise<ExpectedInquiry[]> {
+    const now = new Date();
+    return await db.select().from(expectedInquiries)
+      .where(and(
+        eq(expectedInquiries.status, 'Pending'),
+        eq(expectedInquiries.reminderEnabled, true),
+        sql`${expectedInquiries.reminderCount} < ${expectedInquiries.maxReminders}`,
+        sql`(${expectedInquiries.nextReminderAt} IS NULL OR ${expectedInquiries.nextReminderAt} <= ${now})`
+      ))
+      .orderBy(expectedInquiries.createdAt);
+  }
+
+  async createExpectedInquiry(inquiry: InsertExpectedInquiry): Promise<ExpectedInquiry> {
+    // Set the first reminder to happen after the interval
+    const nextReminderAt = new Date();
+    nextReminderAt.setMinutes(nextReminderAt.getMinutes() + (inquiry.reminderIntervalMinutes || 120));
+    
+    const [created] = await db.insert(expectedInquiries).values({
+      ...inquiry,
+      nextReminderAt
+    }).returning();
+    return created;
+  }
+
+  async updateExpectedInquiry(id: string, data: Partial<InsertExpectedInquiry>): Promise<ExpectedInquiry | undefined> {
+    const [inquiry] = await db.update(expectedInquiries).set(data).where(eq(expectedInquiries.id, id)).returning();
+    return inquiry;
+  }
+
+  async markInquiryVisited(id: string): Promise<ExpectedInquiry | undefined> {
+    const [inquiry] = await db.update(expectedInquiries).set({
+      status: 'Visited',
+      reminderEnabled: false,
+      visitedAt: new Date()
+    }).where(eq(expectedInquiries.id, id)).returning();
+    return inquiry;
+  }
+
+  async disableInquiryReminders(id: string): Promise<ExpectedInquiry | undefined> {
+    const [inquiry] = await db.update(expectedInquiries).set({
+      status: 'Disabled',
+      reminderEnabled: false
+    }).where(eq(expectedInquiries.id, id)).returning();
+    return inquiry;
+  }
+
+  async incrementInquiryReminder(id: string): Promise<ExpectedInquiry | undefined> {
+    // Get current inquiry to calculate next reminder time
+    const current = await this.getExpectedInquiry(id);
+    if (!current) return undefined;
+
+    const newReminderCount = current.reminderCount + 1;
+    const nextReminderAt = new Date();
+    nextReminderAt.setMinutes(nextReminderAt.getMinutes() + current.reminderIntervalMinutes);
+
+    const [inquiry] = await db.update(expectedInquiries).set({
+      reminderCount: newReminderCount,
+      lastReminderAt: new Date(),
+      nextReminderAt: newReminderCount >= current.maxReminders ? null : nextReminderAt,
+      whatsappStatus: 'Sent',
+      // If max reminders reached, disable further reminders
+      reminderEnabled: newReminderCount < current.maxReminders
+    }).where(eq(expectedInquiries.id, id)).returning();
+    return inquiry;
+  }
+
+  async deleteExpectedInquiry(id: string): Promise<void> {
+    await db.delete(expectedInquiries).where(eq(expectedInquiries.id, id));
   }
 }
 
