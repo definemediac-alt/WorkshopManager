@@ -228,10 +228,40 @@ export const insertVehicleStickerSchema = createInsertSchema(vehicleStickers).om
 export type InsertVehicleSticker = z.infer<typeof insertVehicleStickerSchema>;
 export type VehicleSticker = typeof vehicleStickers.$inferSelect;
 
+// Job Followups - for remaining work and followup items with duration
+export const jobFollowups = pgTable("job_followups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  inspectionId: varchar("inspection_id").references(() => inspections.id),
+  category: text("category").notNull(), // e.g., "Remaining Work", "Followup", "Recommendation"
+  description: text("description").notNull(),
+  recommendedAction: text("recommended_action"),
+  urgency: text("urgency").notNull().default("Normal"), // Low, Normal, High, Critical
+  baseDate: timestamp("base_date").defaultNow().notNull(),
+  resolutionDays: integer("resolution_days").notNull().default(30), // Days to resolve
+  followupDays: integer("followup_days").notNull().default(7), // Days before sending reminder
+  status: text("status").notNull().default("Open"), // Open, Reminded, Completed, Cancelled
+  reminderSent: boolean("reminder_sent").default(false),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertJobFollowupSchema = createInsertSchema(jobFollowups).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertJobFollowup = z.infer<typeof insertJobFollowupSchema>;
+export type JobFollowup = typeof jobFollowups.$inferSelect;
+
+// Service Reminders with WhatsApp delivery tracking
 export const serviceReminders = pgTable("service_reminders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
   customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  followupId: varchar("followup_id").references(() => jobFollowups.id), // Link to source followup
   serviceType: text("service_type").notNull(),
   title: text("title").notNull(),
   description: text("description"),
@@ -244,6 +274,11 @@ export const serviceReminders = pgTable("service_reminders", {
   intervalMileage: integer("interval_mileage"),
   aiReason: text("ai_reason"),
   status: text("status").notNull().default("Pending"),
+  // WhatsApp delivery tracking
+  whatsappStatus: text("whatsapp_status").default("Not Sent"), // Not Sent, Pending, Sent, Failed
+  whatsappSentAt: timestamp("whatsapp_sent_at"),
+  whatsappMessage: text("whatsapp_message"),
+  whatsappAttempts: integer("whatsapp_attempts").default(0),
   sentAt: timestamp("sent_at"),
   acknowledgedAt: timestamp("acknowledged_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
