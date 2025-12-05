@@ -749,10 +749,9 @@ export default function CustomerPortal() {
                 <CheckCircle className="h-8 w-8 text-green-500" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-green-500">Request Submitted!</h3>
+                <h3 className="font-bold text-lg text-green-500">{t('sticker.requestSubmitted')}</h3>
                 <p className="text-sm text-muted-foreground mt-2">
-                  Your certificate validation request has been sent to Newtech Autos. 
-                  Our team will process your request and contact you shortly.
+                  {t('sticker.requestSentMessage').replace('Newtech Autos', workshopConfig.name)}
                 </p>
               </div>
               <div className="p-4 bg-secondary/20 rounded-lg text-left">
