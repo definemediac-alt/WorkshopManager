@@ -203,6 +203,23 @@ export default function CustomerPortal() {
           <span className="font-display font-bold text-lg text-primary">{workshopConfig.name}</span>
         </div>
         <div className="flex items-center gap-2">
+          {/* SOS Emergency Button */}
+          <Button
+            variant="destructive"
+            size="sm"
+            className="gap-1 animate-pulse hover:animate-none"
+            onClick={() => {
+              const phoneNumber = workshopConfig.contact.phone.replace(/[^0-9+]/g, '');
+              const message = encodeURIComponent(
+                `🚨 SOS - Emergency!\n\nCustomer: ${customer.name}\nPhone: ${customer.phone}\n\nI need urgent assistance. Please contact me immediately.`
+              );
+              window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
+            }}
+            data-testid="sos-button"
+          >
+            <Phone className="h-4 w-4" />
+            <span className="hidden sm:inline">SOS</span>
+          </Button>
           <Button
             variant="ghost"
             size="icon"
