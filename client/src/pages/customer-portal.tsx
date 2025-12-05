@@ -807,6 +807,86 @@ export default function CustomerPortal() {
               </CardContent>
             </Card>
 
+            {/* Vehicle-Specific QR for Buyers */}
+            {vehicles.length > 0 && qrProfileData && (
+              <Card className="border-green-500/30 bg-gradient-to-r from-green-500/10 to-card">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-green-500">
+                    <Car className="h-5 w-5" />
+                    Share Vehicle History with Buyers
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Selling your car? Share a verified link with potential buyers so they can see the complete service history and inspection reports.
+                  </p>
+                  
+                  <div className="space-y-3">
+                    <Label className="text-sm">Select Vehicle to Share</Label>
+                    <Select 
+                      value={selectedVehicle?.id || ""} 
+                      onValueChange={(id) => setSelectedVehicle(vehicles.find(v => v.id === id) || null)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select vehicle" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {vehicles.map((v) => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {v.make} {v.model} ({v.plate})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {selectedVehicle && (
+                    <div className="bg-secondary/30 p-4 rounded-lg space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-bold">{selectedVehicle.make} {selectedVehicle.model}</p>
+                          <p className="text-sm text-muted-foreground">{selectedVehicle.plate} • {selectedVehicle.year} • {selectedVehicle.color}</p>
+                        </div>
+                        <Badge variant="outline" className="text-green-500 border-green-500">Verified</Badge>
+                      </div>
+                      
+                      <div className="flex gap-2">
+                        <Button 
+                          className="flex-1 bg-green-600 hover:bg-green-700"
+                          onClick={() => {
+                            const url = `${window.location.origin}/verify/${qrProfileData.qrToken}?vehicle=${selectedVehicle.id}`;
+                            navigator.clipboard.writeText(url);
+                            toast({
+                              title: "Link Copied!",
+                              description: "Share this link with potential buyers",
+                            });
+                          }}
+                          data-testid="copy-vehicle-link"
+                        >
+                          <Copy className="h-4 w-4 me-2" />
+                          Copy Buyer Link
+                        </Button>
+                        <Button 
+                          variant="outline"
+                          className="border-green-500 text-green-500 hover:bg-green-500/10"
+                          onClick={() => {
+                            const url = `${window.location.origin}/verify/${qrProfileData.qrToken}?vehicle=${selectedVehicle.id}`;
+                            const text = `Check my verified vehicle history:\n${selectedVehicle.make} ${selectedVehicle.model} (${selectedVehicle.plate})\n\n${url}`;
+                            const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+                            window.open(whatsappUrl, '_blank');
+                          }}
+                          data-testid="share-vehicle-whatsapp"
+                        >
+                          <MessageCircle className="h-4 w-4 me-2" />
+                          WhatsApp
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             <Card className="bg-muted/30">
               <CardContent className="p-4">
                 <h4 className="font-bold mb-2">{t('publicVerify.getCertificate')}</h4>
