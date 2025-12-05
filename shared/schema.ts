@@ -400,3 +400,59 @@ export const insertCustomerServiceStatsSchema = createInsertSchema(customerServi
 
 export type InsertCustomerServiceStats = z.infer<typeof insertCustomerServiceStatsSchema>;
 export type CustomerServiceStats = typeof customerServiceStats.$inferSelect;
+
+// Care Tips Subscriptions - WhatsApp notification preferences for vehicle care tips
+export const careTipsSubscriptions = pgTable("care_tips_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }).unique(),
+  isSubscribed: boolean("is_subscribed").default(true).notNull(),
+  city: text("city").default("Karachi"), // Customer's city for weather data
+  // Notification preferences
+  sendWeatherTips: boolean("send_weather_tips").default(true).notNull(),
+  sendAirQualityTips: boolean("send_air_quality_tips").default(true).notNull(),
+  sendDrivingTips: boolean("send_driving_tips").default(true).notNull(),
+  sendMorningChecklist: boolean("send_morning_checklist").default(true).notNull(),
+  sendServiceReminders: boolean("send_service_reminders").default(true).notNull(),
+  // Scheduling
+  sendIntervalDays: integer("send_interval_days").default(2).notNull(), // Every 2-3 days
+  lastTipSentAt: timestamp("last_tip_sent_at"),
+  nextScheduledAt: timestamp("next_scheduled_at"),
+  totalTipsSent: integer("total_tips_sent").default(0).notNull(),
+  // Subscription tracking
+  subscribedAt: timestamp("subscribed_at").defaultNow(),
+  unsubscribedAt: timestamp("unsubscribed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCareTipsSubscriptionSchema = createInsertSchema(careTipsSubscriptions).omit({ 
+  id: true, 
+  createdAt: true,
+  totalTipsSent: true,
+  subscribedAt: true,
+});
+
+export type InsertCareTipsSubscription = z.infer<typeof insertCareTipsSubscriptionSchema>;
+export type CareTipsSubscription = typeof careTipsSubscriptions.$inferSelect;
+
+// Care Tips Sent Log - Track sent tips for analytics
+export const careTipsSentLog = pgTable("care_tips_sent_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  vehicleId: varchar("vehicle_id").references(() => vehicles.id, { onDelete: "set null" }),
+  tipType: text("tip_type").notNull(), // weather, air_quality, driving, morning_checklist, service_based
+  tipContent: text("tip_content").notNull(),
+  weatherCondition: text("weather_condition"), // Hot, Cold, Rainy, Humid, etc.
+  temperature: integer("temperature"),
+  airQualityIndex: integer("air_quality_index"),
+  whatsappStatus: text("whatsapp_status").default("Pending"), // Pending, Sent, Failed
+  whatsappSentAt: timestamp("whatsapp_sent_at"),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+});
+
+export const insertCareTipsSentLogSchema = createInsertSchema(careTipsSentLog).omit({ 
+  id: true, 
+  sentAt: true,
+});
+
+export type InsertCareTipsSentLog = z.infer<typeof insertCareTipsSentLogSchema>;
+export type CareTipsSentLog = typeof careTipsSentLog.$inferSelect;

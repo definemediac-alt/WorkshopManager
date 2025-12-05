@@ -33,6 +33,10 @@ import {
   type InsertLoyaltyReward,
   type CustomerServiceStats,
   type InsertCustomerServiceStats,
+  type CareTipsSubscription,
+  type InsertCareTipsSubscription,
+  type CareTipsSentLog,
+  type InsertCareTipsSentLog,
   users,
   customers,
   vehicles,
@@ -49,7 +53,9 @@ import {
   certificateRequests,
   expectedInquiries,
   loyaltyRewards,
-  customerServiceStats
+  customerServiceStats,
+  careTipsSubscriptions,
+  careTipsSentLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -180,6 +186,21 @@ export interface IStorage {
   getCustomerServiceStats(customerId: string): Promise<CustomerServiceStats | undefined>;
   incrementCustomerServices(customerId: string, vehicleId?: string): Promise<{ stats: CustomerServiceStats; newReward: LoyaltyReward | null }>;
   getAllCustomerServiceStats(): Promise<CustomerServiceStats[]>;
+  
+  // Care Tips Subscriptions
+  getCareTipsSubscription(customerId: string): Promise<CareTipsSubscription | undefined>;
+  getAllCareTipsSubscriptions(): Promise<CareTipsSubscription[]>;
+  getActiveCareTipsSubscriptions(): Promise<CareTipsSubscription[]>;
+  getSubscriptionsDueForTips(): Promise<CareTipsSubscription[]>;
+  createCareTipsSubscription(subscription: InsertCareTipsSubscription): Promise<CareTipsSubscription>;
+  updateCareTipsSubscription(customerId: string, data: Partial<InsertCareTipsSubscription>): Promise<CareTipsSubscription | undefined>;
+  subscribeCustomer(customerId: string, city?: string): Promise<CareTipsSubscription>;
+  unsubscribeCustomer(customerId: string): Promise<CareTipsSubscription | undefined>;
+  
+  // Care Tips Sent Log
+  logCareTipSent(log: InsertCareTipsSentLog): Promise<CareTipsSentLog>;
+  getCareTipsLogByCustomer(customerId: string): Promise<CareTipsSentLog[]>;
+  getTotalTipsSentToday(): Promise<number>;
 }
 
 export class DbStorage implements IStorage {
@@ -867,6 +888,117 @@ export class DbStorage implements IStorage {
     }
 
     return { stats, newReward };
+  }
+
+  // Care Tips Subscriptions
+  async getCareTipsSubscription(customerId: string): Promise<CareTipsSubscription | undefined> {
+    const [subscription] = await db.select().from(careTipsSubscriptions)
+      .where(eq(careTipsSubscriptions.customerId, customerId));
+    return subscription;
+  }
+
+  async getAllCareTipsSubscriptions(): Promise<CareTipsSubscription[]> {
+    return await db.select().from(careTipsSubscriptions)
+      .orderBy(desc(careTipsSubscriptions.createdAt));
+  }
+
+  async getActiveCareTipsSubscriptions(): Promise<CareTipsSubscription[]> {
+    return await db.select().from(careTipsSubscriptions)
+      .where(eq(careTipsSubscriptions.isSubscribed, true))
+      .orderBy(desc(careTipsSubscriptions.createdAt));
+  }
+
+  async getSubscriptionsDueForTips(): Promise<CareTipsSubscription[]> {
+    const now = new Date();
+    return await db.select().from(careTipsSubscriptions)
+      .where(and(
+        eq(careTipsSubscriptions.isSubscribed, true),
+        sql`(${careTipsSubscriptions.nextScheduledAt} IS NULL OR ${careTipsSubscriptions.nextScheduledAt} <= ${now})`
+      ));
+  }
+
+  async createCareTipsSubscription(subscription: InsertCareTipsSubscription): Promise<CareTipsSubscription> {
+    const nextScheduledAt = new Date();
+    nextScheduledAt.setDate(nextScheduledAt.getDate() + (subscription.sendIntervalDays || 2));
+    
+    const [created] = await db.insert(careTipsSubscriptions).values({
+      ...subscription,
+      nextScheduledAt,
+      subscribedAt: new Date()
+    }).returning();
+    return created;
+  }
+
+  async updateCareTipsSubscription(customerId: string, data: Partial<InsertCareTipsSubscription>): Promise<CareTipsSubscription | undefined> {
+    const [subscription] = await db.update(careTipsSubscriptions)
+      .set(data)
+      .where(eq(careTipsSubscriptions.customerId, customerId))
+      .returning();
+    return subscription;
+  }
+
+  async subscribeCustomer(customerId: string, city?: string): Promise<CareTipsSubscription> {
+    const existing = await this.getCareTipsSubscription(customerId);
+    
+    if (existing) {
+      const nextScheduledAt = new Date();
+      nextScheduledAt.setDate(nextScheduledAt.getDate() + existing.sendIntervalDays);
+      
+      const [updated] = await db.update(careTipsSubscriptions).set({
+        isSubscribed: true,
+        subscribedAt: new Date(),
+        unsubscribedAt: null,
+        nextScheduledAt,
+        city: city || existing.city
+      }).where(eq(careTipsSubscriptions.customerId, customerId)).returning();
+      return updated;
+    }
+    
+    return await this.createCareTipsSubscription({
+      customerId,
+      isSubscribed: true,
+      city: city || 'Karachi'
+    });
+  }
+
+  async unsubscribeCustomer(customerId: string): Promise<CareTipsSubscription | undefined> {
+    const [subscription] = await db.update(careTipsSubscriptions).set({
+      isSubscribed: false,
+      unsubscribedAt: new Date(),
+      nextScheduledAt: null
+    }).where(eq(careTipsSubscriptions.customerId, customerId)).returning();
+    return subscription;
+  }
+
+  // Care Tips Sent Log
+  async logCareTipSent(log: InsertCareTipsSentLog): Promise<CareTipsSentLog> {
+    const [created] = await db.insert(careTipsSentLog).values(log).returning();
+    
+    // Update subscription stats
+    await db.update(careTipsSubscriptions).set({
+      totalTipsSent: sql`${careTipsSubscriptions.totalTipsSent} + 1`,
+      lastTipSentAt: new Date(),
+      nextScheduledAt: sql`NOW() + INTERVAL '2 days'`
+    }).where(eq(careTipsSubscriptions.customerId, log.customerId));
+    
+    return created;
+  }
+
+  async getCareTipsLogByCustomer(customerId: string): Promise<CareTipsSentLog[]> {
+    return await db.select().from(careTipsSentLog)
+      .where(eq(careTipsSentLog.customerId, customerId))
+      .orderBy(desc(careTipsSentLog.sentAt));
+  }
+
+  async getTotalTipsSentToday(): Promise<number> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(careTipsSentLog)
+      .where(gte(careTipsSentLog.sentAt, today));
+    
+    return result[0]?.count || 0;
   }
 }
 

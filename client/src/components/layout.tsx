@@ -47,6 +47,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { icon: Bell, labelKey: "nav.reminders", href: "/reminders" },
     { icon: MessageSquare, labelKey: "nav.inquiries", href: "/inquiries" },
     { icon: Gift, labelKey: "nav.loyalty", href: "/loyalty" },
+    { icon: Bell, labelKey: "nav.careTips", href: "/care-tips" },
     { icon: BarChart3, labelKey: "nav.reports", href: "/reports" },
     { icon: Database, labelKey: "nav.cms", href: "/cms" },
   ];

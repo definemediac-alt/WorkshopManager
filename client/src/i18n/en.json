@@ -54,7 +54,8 @@
     "sticker": "Sticker Gen",
     "reports": "Reports",
     "cms": "CMS",
-    "loyalty": "Loyalty"
+    "loyalty": "Loyalty",
+    "careTips": "Care Tips"
   },
   "portal": {
     "title": "Customer Portal",
@@ -318,5 +319,39 @@
     "untilNextReward": "until next reward",
     "earned": "Earned",
     "redeemed": "Redeemed"
+  },
+  "careTips": {
+    "title": "Care Tips & Updates",
+    "subtitle": "Send weather-based and service care tips to customers via WhatsApp",
+    "totalSubscribers": "Total Subscribers",
+    "activeSubscribers": "Active Subscribers",
+    "tipsSentToday": "Tips Sent Today",
+    "dueForTips": "Due for Tips",
+    "dueTab": "Due for Tips",
+    "allSubscribersTab": "All Subscribers",
+    "active": "Active",
+    "inactive": "Inactive",
+    "tipsSent": "tips sent",
+    "allCaughtUp": "All Caught Up!",
+    "noTipsDue": "No customers are due for care tips at the moment.",
+    "noSubscribers": "No Subscribers Yet",
+    "noSubscribersDesc": "Add customers to start sending them care tips and updates.",
+    "addSubscription": "Add Subscriber",
+    "addSubscriptionDesc": "Subscribe a customer to receive care tips via WhatsApp every 2-3 days.",
+    "selectCustomer": "Select Customer",
+    "selectCustomerPlaceholder": "Choose a customer...",
+    "selectCity": "Select City",
+    "subscribe": "Subscribe",
+    "subscribed": "Customer Subscribed",
+    "subscribedDesc": "WhatsApp opened with welcome message. Please send to confirm subscription.",
+    "subscribeFailed": "Failed to subscribe customer",
+    "unsubscribed": "Customer Unsubscribed",
+    "unsubscribedDesc": "Customer will no longer receive care tips.",
+    "generateTips": "Send Tips",
+    "generateFailed": "Failed to generate tips",
+    "messagePreview": "Message Preview",
+    "openWhatsApp": "Open in WhatsApp",
+    "subscribeInstructions": "Type SUBSCRIBE to receive tips",
+    "unsubscribeInstructions": "Type UNSUBSCRIBE to stop"
   }
 }

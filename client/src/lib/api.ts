@@ -450,4 +450,58 @@ export const api = {
         body: JSON.stringify({ customerId, vehicleId, jobId }),
       }),
   },
+
+  careTips: {
+    getAllSubscriptions: (): Promise<any[]> => fetchAPI("/care-tips/subscriptions"),
+    
+    getActiveSubscriptions: (): Promise<any[]> => fetchAPI("/care-tips/subscriptions/active"),
+    
+    getDueSubscriptions: (): Promise<any[]> => fetchAPI("/care-tips/subscriptions/due"),
+    
+    getCustomerSubscription: (customerId: string): Promise<{
+      subscription: any | null;
+      logs: any[];
+    }> => fetchAPI(`/care-tips/customer/${customerId}`),
+    
+    subscribe: (customerId: string, city?: string): Promise<{
+      success: boolean;
+      subscription: any;
+      whatsappUrl: string;
+    }> => fetchAPI("/care-tips/subscribe", {
+        method: "POST",
+        body: JSON.stringify({ customerId, city }),
+      }),
+    
+    unsubscribe: (customerId: string): Promise<{
+      success: boolean;
+      subscription: any;
+    }> => fetchAPI("/care-tips/unsubscribe", {
+        method: "POST",
+        body: JSON.stringify({ customerId }),
+      }),
+    
+    updatePreferences: (customerId: string, data: any): Promise<any> =>
+      fetchAPI(`/care-tips/subscription/${customerId}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    
+    generateTips: (customerId: string, language?: string): Promise<{
+      success: boolean;
+      message: string;
+      whatsappUrl: string;
+      tips: any[];
+      weather: any;
+      airQuality: any;
+    }> => fetchAPI(`/care-tips/generate/${customerId}`, {
+        method: "POST",
+        body: JSON.stringify({ language }),
+      }),
+    
+    getStats: (): Promise<{
+      totalSubscriptions: number;
+      activeSubscriptions: number;
+      tipsSentToday: number;
+    }> => fetchAPI("/care-tips/stats"),
+  },
 };

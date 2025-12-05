@@ -1480,5 +1480,227 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== Care Tips Routes ====================
+  
+  // Import care tips service
+  const careTipsService = await import("./care-tips-service");
+  
+  // Get all care tips subscriptions
+  app.get("/api/care-tips/subscriptions", async (req, res) => {
+    try {
+      const subscriptions = await storage.getAllCareTipsSubscriptions();
+      
+      // Enrich with customer data
+      const enriched = await Promise.all(subscriptions.map(async (sub) => {
+        const customer = await storage.getCustomer(sub.customerId);
+        return { ...sub, customer };
+      }));
+      
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subscriptions" });
+    }
+  });
+
+  // Get active subscriptions
+  app.get("/api/care-tips/subscriptions/active", async (req, res) => {
+    try {
+      const subscriptions = await storage.getActiveCareTipsSubscriptions();
+      
+      const enriched = await Promise.all(subscriptions.map(async (sub) => {
+        const customer = await storage.getCustomer(sub.customerId);
+        return { ...sub, customer };
+      }));
+      
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch active subscriptions" });
+    }
+  });
+
+  // Get subscriptions due for tips
+  app.get("/api/care-tips/subscriptions/due", async (req, res) => {
+    try {
+      const subscriptions = await storage.getSubscriptionsDueForTips();
+      
+      const enriched = await Promise.all(subscriptions.map(async (sub) => {
+        const customer = await storage.getCustomer(sub.customerId);
+        const vehicles = await storage.getVehiclesByCustomer(sub.customerId);
+        return { ...sub, customer, vehicles };
+      }));
+      
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch due subscriptions" });
+    }
+  });
+
+  // Get subscription for a customer
+  app.get("/api/care-tips/customer/:customerId", async (req, res) => {
+    try {
+      const subscription = await storage.getCareTipsSubscription(req.params.customerId);
+      const logs = await storage.getCareTipsLogByCustomer(req.params.customerId);
+      res.json({ subscription, logs });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customer subscription" });
+    }
+  });
+
+  // Subscribe customer
+  app.post("/api/care-tips/subscribe", async (req, res) => {
+    try {
+      const { customerId, city } = req.body;
+      if (!customerId) {
+        return res.status(400).json({ error: "Customer ID required" });
+      }
+      
+      const subscription = await storage.subscribeCustomer(customerId, city);
+      const customer = await storage.getCustomer(customerId);
+      
+      // Generate welcome message URL
+      const message = careTipsService.getSubscribeMessage("en");
+      const whatsappUrl = careTipsService.generateWhatsAppUrl(customer?.phone || "", message);
+      
+      res.json({ success: true, subscription, whatsappUrl });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to subscribe customer" });
+    }
+  });
+
+  // Unsubscribe customer
+  app.post("/api/care-tips/unsubscribe", async (req, res) => {
+    try {
+      const { customerId } = req.body;
+      if (!customerId) {
+        return res.status(400).json({ error: "Customer ID required" });
+      }
+      
+      const subscription = await storage.unsubscribeCustomer(customerId);
+      res.json({ success: true, subscription });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to unsubscribe customer" });
+    }
+  });
+
+  // Update subscription preferences
+  app.patch("/api/care-tips/subscription/:customerId", async (req, res) => {
+    try {
+      const subscription = await storage.updateCareTipsSubscription(req.params.customerId, req.body);
+      if (!subscription) {
+        return res.status(404).json({ error: "Subscription not found" });
+      }
+      res.json(subscription);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update subscription" });
+    }
+  });
+
+  // Generate and send tips for a customer
+  app.post("/api/care-tips/generate/:customerId", async (req, res) => {
+    try {
+      const { language = "en" } = req.body;
+      const customerId = req.params.customerId;
+      
+      const customer = await storage.getCustomer(customerId);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+      
+      const subscription = await storage.getCareTipsSubscription(customerId);
+      const city = subscription?.city || "Karachi";
+      
+      // Fetch weather and air quality data
+      const weather = await careTipsService.fetchWeatherData(city);
+      const airQuality = await careTipsService.fetchAirQualityData(city);
+      
+      // Get customer's vehicles
+      const vehicles = await storage.getVehiclesByCustomer(customerId);
+      const primaryVehicle = vehicles[0];
+      const isHybrid = primaryVehicle?.isHybrid || false;
+      
+      // Get latest job for service history
+      const jobs = await storage.getJobsByCustomer(customerId);
+      const lastJob = jobs[0];
+      const lastServiceMileage = primaryVehicle?.mileage;
+      
+      // Select appropriate tips
+      const tips = careTipsService.selectTipsForConditions(
+        weather,
+        airQuality,
+        isHybrid,
+        lastServiceMileage,
+        primaryVehicle?.mileage
+      );
+      
+      // Format the message
+      const vehicleName = primaryVehicle 
+        ? `${primaryVehicle.make} ${primaryVehicle.model}` 
+        : "your vehicle";
+      
+      const message = careTipsService.formatCareTipsMessage(
+        tips,
+        customer.name,
+        vehicleName,
+        weather,
+        airQuality,
+        language as "en" | "ur"
+      );
+      
+      // Generate WhatsApp URL
+      const whatsappUrl = careTipsService.generateWhatsAppUrl(customer.phone, message);
+      
+      // Log the tip
+      await storage.logCareTipSent({
+        customerId,
+        vehicleId: primaryVehicle?.id,
+        tipType: tips[0]?.type || "general",
+        tipContent: message,
+        weatherCondition: weather ? careTipsService.getWeatherCondition(weather.temperature, weather.condition) : null,
+        temperature: weather?.temperature,
+        airQualityIndex: airQuality?.aqi,
+        whatsappStatus: "Pending"
+      });
+      
+      res.json({
+        success: true,
+        message,
+        whatsappUrl,
+        tips,
+        weather,
+        airQuality
+      });
+    } catch (error) {
+      console.error("Error generating tips:", error);
+      res.status(500).json({ error: "Failed to generate tips" });
+    }
+  });
+
+  // Mark tip as sent via WhatsApp
+  app.post("/api/care-tips/log/:logId/sent", async (req, res) => {
+    try {
+      // Update the log entry (would need to add update method)
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update log" });
+    }
+  });
+
+  // Get care tips stats
+  app.get("/api/care-tips/stats", async (req, res) => {
+    try {
+      const allSubscriptions = await storage.getAllCareTipsSubscriptions();
+      const activeSubscriptions = await storage.getActiveCareTipsSubscriptions();
+      const tipsSentToday = await storage.getTotalTipsSentToday();
+      
+      res.json({
+        totalSubscriptions: allSubscriptions.length,
+        activeSubscriptions: activeSubscriptions.length,
+        tipsSentToday
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
   return httpServer;
 }

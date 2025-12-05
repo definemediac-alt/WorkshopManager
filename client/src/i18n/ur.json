@@ -54,7 +54,8 @@
     "sticker": "اسٹیکر",
     "reports": "رپورٹس",
     "cms": "سی ایم ایس",
-    "loyalty": "لائلٹی"
+    "loyalty": "لائلٹی",
+    "careTips": "دیکھ بھال ٹپس"
   },
   "portal": {
     "title": "کسٹمر پورٹل",
@@ -318,5 +319,39 @@
     "untilNextReward": "اگلے انعام تک",
     "earned": "کمایا",
     "redeemed": "استعمال شدہ"
+  },
+  "careTips": {
+    "title": "دیکھ بھال کی ٹپس اور اپڈیٹس",
+    "subtitle": "واٹس ایپ کے ذریعے موسم اور سروس کی ٹپس بھیجیں",
+    "totalSubscribers": "کل سبسکرائبرز",
+    "activeSubscribers": "فعال سبسکرائبرز",
+    "tipsSentToday": "آج بھیجی گئی ٹپس",
+    "dueForTips": "ٹپس کے لیے زیر التواء",
+    "dueTab": "ٹپس بھیجنا باقی",
+    "allSubscribersTab": "تمام سبسکرائبرز",
+    "active": "فعال",
+    "inactive": "غیر فعال",
+    "tipsSent": "ٹپس بھیجی گئیں",
+    "allCaughtUp": "سب مکمل!",
+    "noTipsDue": "اس وقت کسی گاہک کو ٹپس بھیجنے کی ضرورت نہیں۔",
+    "noSubscribers": "ابھی تک کوئی سبسکرائبر نہیں",
+    "noSubscribersDesc": "گاہکوں کو شامل کریں تاکہ انہیں دیکھ بھال کی ٹپس بھیجی جا سکیں۔",
+    "addSubscription": "سبسکرائبر شامل کریں",
+    "addSubscriptionDesc": "گاہک کو سبسکرائب کریں تاکہ ہر 2-3 دن واٹس ایپ پر ٹپس ملیں۔",
+    "selectCustomer": "گاہک منتخب کریں",
+    "selectCustomerPlaceholder": "گاہک چنیں...",
+    "selectCity": "شہر منتخب کریں",
+    "subscribe": "سبسکرائب",
+    "subscribed": "گاہک سبسکرائب ہو گیا",
+    "subscribedDesc": "واٹس ایپ خوش آمدید پیغام کے ساتھ کھل گیا۔ تصدیق کے لیے بھیجیں۔",
+    "subscribeFailed": "سبسکرائب کرنے میں ناکام",
+    "unsubscribed": "گاہک ان سبسکرائب",
+    "unsubscribedDesc": "گاہک کو اب دیکھ بھال کی ٹپس نہیں ملیں گی۔",
+    "generateTips": "ٹپس بھیجیں",
+    "generateFailed": "ٹپس بنانے میں ناکام",
+    "messagePreview": "پیغام کا پیش منظر",
+    "openWhatsApp": "واٹس ایپ میں کھولیں",
+    "subscribeInstructions": "ٹپس حاصل کرنے کے لیے SUBSCRIBE ٹائپ کریں",
+    "unsubscribeInstructions": "بند کرنے کے لیے UNSUBSCRIBE ٹائپ کریں"
   }
 }
