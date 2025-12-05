@@ -114,7 +114,18 @@
     "activeService": "فعال سروس",
     "vehicleInService": "گاڑی سروس میں ہے",
     "recentInspections": "حالیہ معائنہ",
-    "hybrid": "ہائبرڈ"
+    "hybrid": "ہائبرڈ",
+    "loyaltyRewards": "لائلٹی انعامات",
+    "rewardAvailable": "انعام دستیاب!",
+    "servicesUntilFree": "سروسز مفت سروس تک باقی",
+    "rewardsEarned": "کمائے گئے انعامات",
+    "freeServiceReady": "آپ کے پاس مفت سروس کا انعام دستیاب ہے!",
+    "mentionReward": "اپنے اگلے دورے پر انعام حاصل کرنے کے لیے اس کا ذکر کریں۔",
+    "careTipsSubscription": "دیکھ بھال ٹپس اور اپڈیٹس",
+    "careTipsActive": "آپ ہر 2-3 دن واٹس ایپ پر گاڑی کی دیکھ بھال کی ٹپس حاصل کر رہے ہیں۔",
+    "careTipsInactive": "مفید گاڑی کی دیکھ بھال اور موسم کے مطابق ڈرائیونگ مشورے حاصل کرنے کے لیے سبسکرائب کریں۔",
+    "lastTipReceived": "آخری ٹپ موصول",
+    "subscribed": "سبسکرائب شدہ"
   },
   "dashboard": {
     "title": "ایڈمن ڈیش بورڈ",

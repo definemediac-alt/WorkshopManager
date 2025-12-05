@@ -13,7 +13,7 @@ import {
   FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, 
   ChevronRight, Bell, User, Phone, Mail, Calendar, Wrench, 
   ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode, Share2, Copy, ExternalLink,
-  ShieldCheck, Send, Volume2, VolumeX
+  ShieldCheck, Send, Volume2, VolumeX, Gift, Trophy, Star, Sparkles
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
@@ -84,6 +84,18 @@ export default function CustomerPortal() {
     queryKey: ["vehicle-condition", selectedVehicle?.id],
     queryFn: () => api.vehicles.getConditionComparison(selectedVehicle!.id),
     enabled: !!selectedVehicle?.id,
+  });
+
+  const { data: loyaltyData } = useQuery({
+    queryKey: ["customer-loyalty", customerId],
+    queryFn: () => api.loyalty.getCustomerLoyalty(customerId!),
+    enabled: !!customerId,
+  });
+
+  const { data: careTipsData } = useQuery({
+    queryKey: ["customer-care-tips", customerId],
+    queryFn: () => api.careTips.getCustomerSubscription(customerId!),
+    enabled: !!customerId,
   });
 
   const conditionComparison = conditionData ? compareInspections(
@@ -377,6 +389,58 @@ export default function CustomerPortal() {
           </Card>
         </div>
 
+        {/* Loyalty Rewards Progress */}
+        <Card className="border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-card overflow-hidden" data-testid="loyalty-section">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="h-14 w-14 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-lg">
+                <Gift className="h-7 w-7 text-white" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <h3 className="font-bold text-lg">{t('portal.loyaltyRewards')}</h3>
+                  {loyaltyData?.rewards?.some((r: any) => r.status === "Earned") && (
+                    <Badge className="bg-green-500 animate-pulse">{t('portal.rewardAvailable')}</Badge>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Progress 
+                    value={((loyaltyData?.stats?.totalServices || completedJobs) % 10) * 10} 
+                    className="h-3 flex-1" 
+                  />
+                  <span className="text-sm font-mono font-bold">
+                    {(loyaltyData?.stats?.totalServices || completedJobs) % 10}/10
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {10 - ((loyaltyData?.stats?.totalServices || completedJobs) % 10)} {t('portal.servicesUntilFree')}
+                </p>
+              </div>
+              {loyaltyData?.stats?.totalRewards > 0 && (
+                <div className="text-center px-4 border-s border-border">
+                  <div className="flex items-center gap-1 text-amber-500">
+                    <Trophy className="h-4 w-4" />
+                    <span className="text-xl font-bold">{loyaltyData.stats.totalRewards}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t('portal.rewardsEarned')}</p>
+                </div>
+              )}
+            </div>
+            
+            {loyaltyData?.rewards?.filter((r: any) => r.status === "Earned").length > 0 && (
+              <div className="mt-4 pt-4 border-t border-amber-500/20">
+                <div className="flex items-center gap-2 text-amber-500">
+                  <Sparkles className="h-4 w-4" />
+                  <span className="font-bold text-sm">{t('portal.freeServiceReady')}</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t('portal.mentionReward')}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Certificate Validation Request */}
         <Card className="border-primary/30 bg-gradient-to-r from-primary/5 to-card" data-testid="cert-validation-section">
           <CardContent className="p-4">
@@ -668,6 +732,34 @@ export default function CustomerPortal() {
                     You'll receive updates about your vehicle service status via WhatsApp.
                   </p>
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Care Tips Subscription Status */}
+            <Card className={`border-green-500/20 ${careTipsData?.subscription?.isSubscribed ? 'bg-green-500/5' : 'bg-muted/30'}`}>
+              <CardContent className="p-4 flex gap-4">
+                <div className={`p-2 rounded-full h-fit ${careTipsData?.subscription?.isSubscribed ? 'bg-green-500/20' : 'bg-muted'}`}>
+                  <Sparkles className={`h-5 w-5 ${careTipsData?.subscription?.isSubscribed ? 'text-green-500' : 'text-muted-foreground'}`} />
+                </div>
+                <div className="flex-1">
+                  <h3 className={`font-bold ${careTipsData?.subscription?.isSubscribed ? 'text-green-500' : 'text-muted-foreground'}`}>
+                    {t('portal.careTipsSubscription')}
+                  </h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {careTipsData?.subscription?.isSubscribed 
+                      ? t('portal.careTipsActive')
+                      : t('portal.careTipsInactive')
+                    }
+                  </p>
+                  {careTipsData?.subscription?.isSubscribed && careTipsData?.logs?.length > 0 && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {t('portal.lastTipReceived')}: {new Date(careTipsData.logs[0].sentAt).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+                {careTipsData?.subscription?.isSubscribed && (
+                  <Badge className="bg-green-500 h-fit">{t('portal.subscribed')}</Badge>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

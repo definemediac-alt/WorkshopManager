@@ -114,7 +114,18 @@
     "activeService": "Active Service",
     "vehicleInService": "Vehicle In Service",
     "recentInspections": "Recent Inspections",
-    "hybrid": "Hybrid"
+    "hybrid": "Hybrid",
+    "loyaltyRewards": "Loyalty Rewards",
+    "rewardAvailable": "Reward Available!",
+    "servicesUntilFree": "services until free service",
+    "rewardsEarned": "Rewards Earned",
+    "freeServiceReady": "You have a FREE service reward available!",
+    "mentionReward": "Mention this at your next visit to claim your reward.",
+    "careTipsSubscription": "Care Tips & Updates",
+    "careTipsActive": "You're subscribed to receive vehicle care tips via WhatsApp every 2-3 days.",
+    "careTipsInactive": "Subscribe to receive helpful vehicle care tips and weather-based driving advice.",
+    "lastTipReceived": "Last tip received",
+    "subscribed": "Subscribed"
   },
   "dashboard": {
     "title": "Admin Dashboard",
