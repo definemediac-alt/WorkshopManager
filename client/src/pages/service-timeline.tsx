@@ -85,23 +85,35 @@ export default function ServiceTimelinePage() {
     }
   };
 
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "Checked In": return t("timeline.checkedIn");
+      case "Initial Inspection": return t("timeline.initialInspection");
+      case "Work In Progress": return t("timeline.workInProgress");
+      case "Quality Check": return t("timeline.qualityCheck");
+      case "Job Done": return t("timeline.jobDone");
+      case "Checked Out": return t("timeline.checkedOut");
+      default: return status;
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold">Service Status Timeline</h1>
-          <p className="text-muted-foreground">Real-time vehicle service tracking</p>
+          <h1 className="text-3xl font-display font-bold">{t("timeline.title")}</h1>
+          <p className="text-muted-foreground">{t("timeline.subtitle")}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle className="text-lg">Active Jobs</CardTitle>
+            <CardTitle className="text-lg">{t("timeline.activeJobs")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {activeJobs.length === 0 ? (
-              <p className="text-muted-foreground text-center py-4">No active jobs</p>
+              <p className="text-muted-foreground text-center py-4">{t("timeline.noActiveJobs")}</p>
             ) : (
               activeJobs.map((job) => (
                 <div
@@ -110,14 +122,15 @@ export default function ServiceTimelinePage() {
                     selectedJobId === job.id ? 'border-primary bg-primary/5' : 'border-border/50 hover:border-primary/50'
                   }`}
                   onClick={() => setSelectedJobId(job.id)}
+                  data-testid={`job-card-${job.id}`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Car className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium text-sm">Job #{job.id.slice(0, 8)}</span>
+                      <span className="font-medium text-sm">#{job.id.slice(0, 8)}</span>
                     </div>
                     <Badge className={getStatusColor(job.status)}>
-                      {job.status}
+                      {getStatusLabel(job.status)}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
@@ -135,10 +148,10 @@ export default function ServiceTimelinePage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-lg flex items-center justify-between">
-              <span>Service Timeline</span>
+              <span>{t("timeline.title")}</span>
               {selectedJob && (
                 <Badge variant="outline">
-                  Progress: {selectedJob.progress || 0}%
+                  {t("timeline.progress")}: {selectedJob.progress || 0}%
                 </Badge>
               )}
             </CardTitle>
@@ -147,7 +160,7 @@ export default function ServiceTimelinePage() {
             {!selectedJobId ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Clock className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                <p>Select a job to view its timeline</p>
+                <p>{t("timeline.selectJob")}</p>
               </div>
             ) : (
               <div className="space-y-6">
@@ -243,7 +256,7 @@ export default function ServiceTimelinePage() {
 
                 <div className="relative pl-6 border-l-2 border-border space-y-6">
                   {timeline.map((event, i) => (
-                    <div key={event.id} className="relative">
+                    <div key={event.id} className="relative" data-testid={`timeline-event-${event.id}`}>
                       <div className={`absolute -left-[25px] w-4 h-4 rounded-full ${getStatusColor(event.status)} flex items-center justify-center`}>
                         {getStatusIcon(event.status)}
                       </div>
@@ -251,7 +264,7 @@ export default function ServiceTimelinePage() {
                         <div className="flex items-center gap-2">
                           <h4 className="font-medium">{event.title}</h4>
                           <Badge variant="outline" className="text-xs">
-                            {event.status}
+                            {getStatusLabel(event.status)}
                           </Badge>
                         </div>
                         {event.description && (
@@ -266,11 +279,11 @@ export default function ServiceTimelinePage() {
                 </div>
 
                 <div className="flex gap-2 pt-4 border-t">
-                  <Button variant="outline" className="flex-1 gap-2">
-                    <MessageCircle className="h-4 w-4" /> Send WhatsApp Update
+                  <Button variant="outline" className="flex-1 gap-2" data-testid="button-whatsapp-update">
+                    <MessageCircle className="h-4 w-4" /> {t("timeline.sendWhatsAppUpdate")}
                   </Button>
-                  <Button variant="secondary" className="flex-1 gap-2">
-                    <Send className="h-4 w-4" /> Notify Customer
+                  <Button variant="secondary" className="flex-1 gap-2" data-testid="button-notify-customer">
+                    <Send className="h-4 w-4" /> {t("timeline.notifyCustomer")}
                   </Button>
                 </div>
               </div>
