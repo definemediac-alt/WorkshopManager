@@ -310,3 +310,38 @@ export const insertCertificateRequestSchema = createInsertSchema(certificateRequ
 
 export type InsertCertificateRequest = z.infer<typeof insertCertificateRequestSchema>;
 export type CertificateRequest = typeof certificateRequests.$inferSelect;
+
+// Expected Customer Inquiries - for tracking potential customers who called/inquired
+export const expectedInquiries = pgTable("expected_inquiries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerName: text("customer_name").notNull(),
+  phone: text("phone").notNull(),
+  vehicleInfo: text("vehicle_info"), // Optional: make/model they mentioned
+  serviceInterest: text("service_interest"), // What service they're interested in
+  notes: text("notes"),
+  source: text("source").default("Phone Call"), // Phone Call, Walk-in, Referral, Social Media
+  status: text("status").notNull().default("Pending"), // Pending, Visited, Disabled
+  // Reminder scheduling
+  reminderEnabled: boolean("reminder_enabled").default(true).notNull(),
+  reminderCount: integer("reminder_count").default(0).notNull(), // How many reminders sent
+  maxReminders: integer("max_reminders").default(3).notNull(), // Maximum reminders to send (2-3 times)
+  reminderIntervalMinutes: integer("reminder_interval_minutes").default(120).notNull(), // 2 hours = 120 minutes
+  nextReminderAt: timestamp("next_reminder_at"),
+  lastReminderAt: timestamp("last_reminder_at"),
+  // WhatsApp tracking
+  whatsappStatus: text("whatsapp_status").default("Not Sent"), // Not Sent, Sent, Failed
+  // Timestamps
+  visitedAt: timestamp("visited_at"), // When customer actually visited
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertExpectedInquirySchema = createInsertSchema(expectedInquiries).omit({ 
+  id: true, 
+  createdAt: true,
+  reminderCount: true,
+  lastReminderAt: true,
+  visitedAt: true,
+});
+
+export type InsertExpectedInquiry = z.infer<typeof insertExpectedInquirySchema>;
+export type ExpectedInquiry = typeof expectedInquiries.$inferSelect;
