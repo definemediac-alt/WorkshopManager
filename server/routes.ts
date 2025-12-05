@@ -1813,5 +1813,268 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // Customer QR Profile Routes
+  // ============================================
+
+  // Get QR profile for a customer (admin)
+  app.get("/api/customers/:id/qr-profile", async (req, res) => {
+    try {
+      if (!req.session?.userId && !req.session?.customerId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const customerId = req.params.id;
+      
+      // If customer, can only access their own
+      if (req.session?.customerId && req.session.customerId !== customerId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      let profile = await storage.getCustomerQrProfile(customerId);
+      
+      // Auto-create profile if doesn't exist
+      if (!profile) {
+        const publicId = await storage.getNextPublicId();
+        const qrToken = crypto.randomUUID().replace(/-/g, '');
+        
+        profile = await storage.createCustomerQrProfile({
+          customerId,
+          publicId,
+          qrToken,
+          isActive: true,
+          publicAccessEnabled: true
+        });
+      }
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Get QR profile error:", error);
+      res.status(500).json({ error: "Failed to get QR profile" });
+    }
+  });
+
+  // Update QR profile settings
+  app.patch("/api/customers/:id/qr-profile", async (req, res) => {
+    try {
+      if (!req.session?.userId && !req.session?.customerId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const customerId = req.params.id;
+      
+      // If customer, can only update their own
+      if (req.session?.customerId && req.session.customerId !== customerId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const { publicAccessEnabled, isActive } = req.body;
+      
+      const profile = await storage.updateCustomerQrProfile(customerId, {
+        publicAccessEnabled,
+        isActive
+      });
+
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update QR profile" });
+    }
+  });
+
+  // Regenerate QR token (invalidates old QR codes)
+  app.post("/api/customers/:id/qr-profile/regenerate", async (req, res) => {
+    try {
+      if (!req.session?.userId && !req.session?.customerId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const customerId = req.params.id;
+      
+      if (req.session?.customerId && req.session.customerId !== customerId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const profile = await storage.regenerateQrToken(customerId);
+      res.json(profile);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to regenerate QR token" });
+    }
+  });
+
+  // ============================================
+  // Public Vehicle Verification Routes (No Auth Required)
+  // ============================================
+
+  // Get public vehicle data via QR token
+  app.get("/api/public/verify/:qrToken", async (req, res) => {
+    try {
+      const { qrToken } = req.params;
+      const { vehicleId } = req.query;
+
+      const data = await storage.getPublicVehicleData(qrToken, vehicleId as string);
+      
+      if (!data) {
+        return res.status(404).json({ error: "Invalid or expired QR code" });
+      }
+
+      res.json(data);
+    } catch (error) {
+      console.error("Public verify error:", error);
+      res.status(500).json({ error: "Verification failed" });
+    }
+  });
+
+  // Get public inspection report
+  app.get("/api/public/verify/:qrToken/inspection/:vehicleId", async (req, res) => {
+    try {
+      const { qrToken, vehicleId } = req.params;
+
+      // Verify QR token is valid
+      const profile = await storage.getCustomerQrProfileByToken(qrToken);
+      if (!profile || !profile.publicAccessEnabled) {
+        return res.status(404).json({ error: "Invalid or expired QR code" });
+      }
+
+      // Verify vehicle belongs to this customer
+      const vehicles = await storage.getVehiclesByCustomer(profile.customerId);
+      const vehicle = vehicles.find(v => v.id === vehicleId);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+
+      // Get latest inspection
+      const inspections = await storage.getInspectionsByVehicle(vehicleId);
+      const latestInspection = inspections[0];
+
+      if (!latestInspection) {
+        return res.status(404).json({ error: "No inspection reports available" });
+      }
+
+      // Return limited inspection data (no internal notes)
+      res.json({
+        id: latestInspection.id,
+        type: latestInspection.type,
+        date: latestInspection.createdAt,
+        data: latestInspection.data,
+        vehicle: {
+          make: vehicle.make,
+          model: vehicle.model,
+          year: vehicle.year,
+          plate: vehicle.plate
+        }
+      });
+    } catch (error) {
+      console.error("Public inspection error:", error);
+      res.status(500).json({ error: "Failed to get inspection" });
+    }
+  });
+
+  // Submit certificate validation request from public QR scan
+  app.post("/api/public/verify/:qrToken/request-certificate", async (req, res) => {
+    try {
+      const { qrToken } = req.params;
+      const { vehicleId, requesterName, requesterPhone, requesterEmail, purpose } = req.body;
+
+      // Verify QR token
+      const profile = await storage.getCustomerQrProfileByToken(qrToken);
+      if (!profile || !profile.publicAccessEnabled) {
+        return res.status(404).json({ error: "Invalid or expired QR code" });
+      }
+
+      // Verify vehicle belongs to customer
+      const vehicles = await storage.getVehiclesByCustomer(profile.customerId);
+      const vehicle = vehicles.find(v => v.id === vehicleId);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+
+      // Create access request
+      const request = await storage.createVehicleAccessRequest({
+        vehicleId,
+        customerId: profile.customerId,
+        qrProfileId: profile.id,
+        requestType: 'certificate',
+        requesterName,
+        requesterPhone,
+        requesterEmail,
+        purpose,
+        status: 'Pending',
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent')
+      });
+
+      res.json({ 
+        success: true, 
+        requestId: request.id,
+        message: "Certificate request submitted. The workshop will review and contact you soon."
+      });
+    } catch (error) {
+      console.error("Certificate request error:", error);
+      res.status(500).json({ error: "Failed to submit request" });
+    }
+  });
+
+  // ============================================
+  // Vehicle Access Requests Management (Admin)
+  // ============================================
+
+  // Get all access requests
+  app.get("/api/vehicle-access-requests", async (req, res) => {
+    try {
+      if (!req.session?.userId) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+
+      const requests = await storage.getAllVehicleAccessRequests();
+      
+      // Enrich with customer and vehicle data
+      const enriched = await Promise.all(requests.map(async (r) => {
+        const customer = await storage.getCustomer(r.customerId);
+        const vehicle = await storage.getVehicle(r.vehicleId);
+        return { ...r, customer, vehicle };
+      }));
+
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get access requests" });
+    }
+  });
+
+  // Get pending access requests count (for dashboard)
+  app.get("/api/vehicle-access-requests/pending/count", async (req, res) => {
+    try {
+      if (!req.session?.userId) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+
+      const pending = await storage.getPendingVehicleAccessRequests();
+      res.json({ count: pending.length });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get pending count" });
+    }
+  });
+
+  // Update access request status
+  app.patch("/api/vehicle-access-requests/:id", async (req, res) => {
+    try {
+      if (!req.session?.userId) {
+        return res.status(401).json({ error: "Admin access required" });
+      }
+
+      const { status, adminNotes } = req.body;
+      
+      const updated = await storage.updateVehicleAccessRequest(req.params.id, {
+        status,
+        adminNotes,
+        processedAt: new Date(),
+        processedBy: req.session.userId
+      });
+
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update request" });
+    }
+  });
+
   return httpServer;
 }
