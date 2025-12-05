@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -6,10 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Package, Search, Plus, AlertTriangle, TrendingDown, RefreshCcw } from "lucide-react";
+import { Package, Search, Plus, AlertTriangle, TrendingDown, RefreshCcw, AlertCircle, Bell } from "lucide-react";
 
 export default function InventoryPage() {
   const [search, setSearch] = useState("");
@@ -28,6 +29,14 @@ export default function InventoryPage() {
     queryKey: ["inventory-low-stock"],
     queryFn: api.inventory.getLowStock,
   });
+
+  const { data: criticalStock = [] } = useQuery({
+    queryKey: ["inventory-critical-stock"],
+    queryFn: api.inventory.getCriticalStock,
+    refetchInterval: 30000,
+  });
+
+  const [showCriticalAlert, setShowCriticalAlert] = useState(true);
 
   const createMutation = useMutation({
     mutationFn: api.inventory.create,
@@ -161,17 +170,46 @@ export default function InventoryPage() {
         </Dialog>
       </div>
 
+      {criticalStock.length > 0 && showCriticalAlert && (
+        <Alert className="border-red-500 bg-red-500/10 animate-pulse">
+          <AlertCircle className="h-5 w-5 text-red-500" />
+          <AlertTitle className="text-red-500 font-bold flex items-center gap-2">
+            <Bell className="h-4 w-4" /> CRITICAL STOCK ALERT - Immediate Action Required!
+          </AlertTitle>
+          <AlertDescription className="mt-2">
+            <p className="text-red-400 mb-3">The following items have 2 or fewer pieces remaining:</p>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {criticalStock.map(item => (
+                <Badge key={item.id} className="bg-red-500/20 border-red-500 text-red-400 text-sm py-1 px-3">
+                  <AlertTriangle className="h-3 w-3 mr-1" />
+                  {item.name}: Only {item.quantity} left!
+                </Badge>
+              ))}
+            </div>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="border-red-500/50 text-red-400 hover:bg-red-500/10"
+              onClick={() => setShowCriticalAlert(false)}
+            >
+              Dismiss Alert
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {lowStock.length > 0 && (
         <Card className="border-amber-500/30 bg-amber-500/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2 text-amber-500">
-              <AlertTriangle className="h-5 w-5" /> Low Stock Alert
+              <AlertTriangle className="h-5 w-5" /> Low Stock Warning
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <p className="text-sm text-muted-foreground mb-3">Items below minimum stock level:</p>
             <div className="flex flex-wrap gap-2">
               {lowStock.map(item => (
-                <Badge key={item.id} variant="outline" className="border-amber-500/50 text-amber-400">
+                <Badge key={item.id} variant="outline" className={`border-amber-500/50 ${item.quantity <= 2 ? 'text-red-400 border-red-500/50 animate-pulse' : 'text-amber-400'}`}>
                   {item.name} ({item.quantity} left)
                 </Badge>
               ))}

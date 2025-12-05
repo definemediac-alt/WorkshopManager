@@ -83,6 +83,7 @@ export interface IStorage {
   getInventoryItem(id: string): Promise<Inventory | undefined>;
   getAllInventory(): Promise<Inventory[]>;
   getLowStockItems(): Promise<Inventory[]>;
+  getCriticalStockItems(): Promise<Inventory[]>;
   createInventoryItem(item: InsertInventory): Promise<Inventory>;
   updateInventoryItem(id: string, data: Partial<InsertInventory>): Promise<Inventory | undefined>;
   
@@ -284,6 +285,12 @@ export class DbStorage implements IStorage {
   async getLowStockItems(): Promise<Inventory[]> {
     return await db.select().from(inventory).where(
       sql`${inventory.quantity} <= ${inventory.minQuantity}`
+    );
+  }
+
+  async getCriticalStockItems(): Promise<Inventory[]> {
+    return await db.select().from(inventory).where(
+      sql`${inventory.quantity} <= 2`
     );
   }
 

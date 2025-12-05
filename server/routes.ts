@@ -80,7 +80,7 @@ export async function registerRoutes(
     
     if (req.session?.customerId) {
       const customer = await storage.getCustomer(req.session.customerId);
-      return res.json({ type: "customer", customer: { id: customer?.id, name: customer?.name } });
+      return res.json({ type: "customer", customer: { id: customer?.id, name: customer?.name, username: customer?.username, phone: customer?.phone } });
     }
     
     res.status(401).json({ error: "Not authenticated" });
@@ -452,6 +452,15 @@ export async function registerRoutes(
       res.json(items);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch low stock items" });
+    }
+  });
+
+  app.get("/api/inventory/critical-stock", async (req, res) => {
+    try {
+      const items = await storage.getCriticalStockItems();
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch critical stock items" });
     }
   });
 

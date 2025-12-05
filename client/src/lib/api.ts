@@ -170,6 +170,8 @@ export const api = {
     
     getLowStock: (): Promise<Inventory[]> => fetchAPI("/inventory/low-stock"),
     
+    getCriticalStock: (): Promise<Inventory[]> => fetchAPI("/inventory/critical-stock"),
+    
     getById: (id: string): Promise<Inventory> => fetchAPI(`/inventory/${id}`),
     
     create: (data: any): Promise<Inventory> =>

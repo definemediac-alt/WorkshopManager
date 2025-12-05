@@ -6,11 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Label } from "@/components/ui/label";
 import { 
   FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, 
   ChevronRight, Bell, User, Phone, Mail, Calendar, Wrench, 
-  ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode
+  ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode, Share2, Copy, ExternalLink
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -23,6 +25,8 @@ export default function CustomerPortal() {
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const { toast } = useToast();
   
   const { data: authData, isLoading: authLoading } = useQuery({
     queryKey: ["auth"],
@@ -126,6 +130,88 @@ export default function CustomerPortal() {
           <span className="font-display font-bold text-lg text-primary">AUTOTECH</span>
         </div>
         <div className="flex items-center gap-2">
+          <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Share2 className="h-5 w-5" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Share2 className="h-5 w-5 text-primary" />
+                  Share Customer Portal
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Share this link with your family or business partners so they can access your vehicle service history and track ongoing jobs.
+                </p>
+                <div className="p-4 bg-secondary/30 rounded-lg space-y-3">
+                  <Label className="text-xs text-muted-foreground">Portal URL</Label>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 p-2 bg-background rounded text-xs break-all">
+                      {window.location.origin}/customer/portal
+                    </code>
+                    <Button 
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard.writeText(`${window.location.origin}/customer/portal`);
+                        toast({ 
+                          title: "Link Copied!", 
+                          description: "Portal link copied to clipboard" 
+                        });
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-3">
+                  <p className="text-sm font-semibold">Login Credentials:</p>
+                  <div className="grid grid-cols-1 gap-3 text-sm">
+                    <div className="flex items-center justify-between p-2 bg-background rounded">
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Username</Label>
+                        <p className="font-mono font-bold">{authData?.customer?.username || "N/A"}</p>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => {
+                          navigator.clipboard.writeText(authData?.customer?.username || "");
+                          toast({ title: "Copied!", description: "Username copied to clipboard" });
+                        }}
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="p-2 bg-background rounded">
+                      <Label className="text-xs text-muted-foreground">Password</Label>
+                      <p className="text-xs text-muted-foreground italic">Use the password you set when creating your account</p>
+                    </div>
+                  </div>
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg mt-2">
+                    <p className="text-xs text-amber-400 flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" />
+                      Share your login details only with trusted family members or business partners.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-center">
+                  <QRCodeSVG 
+                    value={`${window.location.origin}/customer/portal`}
+                    size={120}
+                    level="H"
+                    className="p-2 bg-white rounded"
+                  />
+                </div>
+                <p className="text-xs text-center text-muted-foreground">
+                  Scan QR code to open portal on mobile
+                </p>
+              </div>
+            </DialogContent>
+          </Dialog>
           <Button variant="ghost" size="icon" className="relative">
             <Bell className="h-5 w-5" />
             {unpaidInvoices.length > 0 && (
