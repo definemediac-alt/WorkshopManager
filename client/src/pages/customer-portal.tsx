@@ -4,14 +4,25 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, ChevronRight } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, 
+  ChevronRight, Bell, User, Phone, Mail, Calendar, Wrench, 
+  ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode
+} from "lucide-react";
 import { Link, useLocation } from "wouter";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { QRCodeSVG } from "qrcode.react";
+import type { Job, Invoice, Vehicle, Inspection } from "@shared/schema";
 
 export default function CustomerPortal() {
   const [location, setLocation] = useLocation();
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   
   const { data: authData, isLoading: authLoading } = useQuery({
     queryKey: ["auth"],
@@ -19,22 +30,41 @@ export default function CustomerPortal() {
     retry: false,
   });
 
+  const customerId = authData?.customer?.id;
+
   const { data: vehicles = [] } = useQuery({
-    queryKey: ["customer-vehicles", authData?.customer?.id],
-    queryFn: () => api.customers.getVehicles(authData!.customer!.id),
-    enabled: !!authData?.customer?.id,
+    queryKey: ["customer-vehicles", customerId],
+    queryFn: () => api.customers.getVehicles(customerId!),
+    enabled: !!customerId,
   });
 
   const { data: jobs = [] } = useQuery({
-    queryKey: ["customer-jobs", authData?.customer?.id],
-    queryFn: () => api.customers.getJobs(authData!.customer!.id),
-    enabled: !!authData?.customer?.id,
+    queryKey: ["customer-jobs", customerId],
+    queryFn: () => api.customers.getJobs(customerId!),
+    enabled: !!customerId,
   });
 
   const { data: invoices = [] } = useQuery({
-    queryKey: ["customer-invoices", authData?.customer?.id],
-    queryFn: () => api.customers.getInvoices(authData!.customer!.id),
-    enabled: !!authData?.customer?.id,
+    queryKey: ["customer-invoices", customerId],
+    queryFn: () => api.customers.getInvoices(customerId!),
+    enabled: !!customerId,
+  });
+
+  const { data: jobTimeline = [] } = useQuery({
+    queryKey: ["job-timeline", selectedJob?.id],
+    queryFn: () => api.jobs.getTimeline(selectedJob!.id),
+    enabled: !!selectedJob?.id,
+  });
+
+  const { data: inspections = [] } = useQuery({
+    queryKey: ["vehicle-inspections", selectedVehicle?.id],
+    queryFn: () => api.vehicles.getInspections(selectedVehicle!.id),
+    enabled: !!selectedVehicle?.id,
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: api.auth.logout,
+    onSuccess: () => setLocation("/login"),
   });
 
   useEffect(() => {
@@ -43,184 +73,513 @@ export default function CustomerPortal() {
     }
   }, [authData, authLoading, setLocation]);
 
+  useEffect(() => {
+    if (vehicles.length > 0 && !selectedVehicle) {
+      setSelectedVehicle(vehicles[0]);
+    }
+  }, [vehicles, selectedVehicle]);
+
   if (authLoading || !authData?.customer) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Loading...</p>
+        <div className="text-center">
+          <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading your dashboard...</p>
+        </div>
       </div>
     );
   }
 
   const customer = authData.customer;
-  const overallHealth = 85;
+  const activeJob = jobs.find(j => j.status !== "Job Done");
+  const completedJobs = jobs.filter(j => j.status === "Job Done").length;
+  const unpaidInvoices = invoices.filter(i => i.status === "Unpaid");
+  const totalSpent = invoices.filter(i => i.status === "Paid").reduce((sum, inv) => sum + inv.amount, 0);
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "Checked In": return "bg-blue-500";
+      case "Initial Inspection": return "bg-cyan-500";
+      case "Work In Progress": return "bg-amber-500";
+      case "Quality Check": return "bg-purple-500";
+      case "Job Done": return "bg-green-500";
+      default: return "bg-gray-500";
+    }
+  };
+
+  const getProgressValue = (status: string) => {
+    switch (status) {
+      case "Checked In": return 20;
+      case "Initial Inspection": return 40;
+      case "Work In Progress": return 60;
+      case "Quality Check": return 80;
+      case "Job Done": return 100;
+      default: return 0;
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Mobile-First Header */}
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border p-4 flex justify-between items-center">
+      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border px-4 py-3 flex justify-between items-center">
         <div className="flex items-center gap-2">
           <img src={logo} alt="Logo" className="h-8 w-8 rounded" />
-          <span className="font-display font-bold text-lg">AUTOTECH</span>
+          <span className="font-display font-bold text-lg text-primary">AUTOTECH</span>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium hidden md:block">Hello, {customer.name.split(' ')[0]}</span>
-          <Link href="/login">
-            <Button variant="ghost" size="icon" className="text-muted-foreground">
-              <LogOut className="h-5 w-5" />
-            </Button>
-          </Link>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" className="relative">
+            <Bell className="h-5 w-5" />
+            {unpaidInvoices.length > 0 && (
+              <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full text-[10px] flex items-center justify-center text-white">
+                {unpaidInvoices.length}
+              </span>
+            )}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => logoutMutation.mutate()}>
+            <LogOut className="h-5 w-5" />
+          </Button>
         </div>
       </header>
 
-      <main className="p-4 md:p-8 max-w-4xl mx-auto space-y-6 pb-24">
-        {/* Vehicle Status Card */}
-        {vehicles.length > 0 && (
-          <Card className="bg-gradient-to-br from-primary/20 to-card border-primary/20">
+      <main className="p-4 md:p-6 max-w-4xl mx-auto space-y-6 pb-24">
+        <div className="flex items-center gap-4 mb-6">
+          <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary">
+            {customer.name.charAt(0)}
+          </div>
+          <div>
+            <h1 className="text-2xl font-display font-bold">{customer.name}</h1>
+            <p className="text-sm text-muted-foreground flex items-center gap-2">
+              <Phone className="h-3 w-3" /> {customer.phone}
+            </p>
+          </div>
+        </div>
+
+        {activeJob && (
+          <Card className="border-primary/50 bg-gradient-to-br from-primary/10 to-card overflow-hidden">
             <CardContent className="p-6">
-              <div className="flex justify-between items-start mb-6">
+              <div className="flex justify-between items-start mb-4">
                 <div>
-                  <Badge className="mb-2 bg-primary text-white border-none">Active Vehicle</Badge>
-                  <h1 className="text-3xl font-display font-bold">{vehicles[0].make} {vehicles[0].model}</h1>
-                  <p className="text-muted-foreground font-mono">{vehicles[0].plate}</p>
+                  <Badge className={`${getStatusColor(activeJob.status)} text-white border-none`}>
+                    Active Service
+                  </Badge>
+                  <h2 className="text-xl font-bold mt-2">Vehicle In Service</h2>
+                  <p className="text-sm text-muted-foreground">Job #{activeJob.id.slice(0, 8)}</p>
                 </div>
-                <div className="h-12 w-12 rounded-full bg-background flex items-center justify-center">
-                  <Car className="h-6 w-6 text-primary" />
-                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setSelectedJob(activeJob)}
+                >
+                  <Eye className="h-4 w-4 mr-1" /> Track
+                </Button>
               </div>
               
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <div className="flex justify-between text-sm">
-                  <span>Overall Health Score</span>
-                  <span className="font-bold">{overallHealth}%</span>
+                  <span className="text-muted-foreground">Status</span>
+                  <span className="font-bold">{activeJob.status}</span>
                 </div>
-                <Progress value={overallHealth} className="h-3 bg-background/50" />
-                <p className="text-xs text-muted-foreground mt-2">
-                  {jobs.length > 0 ? `Last Service: ${new Date(jobs[0].checkInDate).toLocaleDateString()}` : "No service history"}
-                </p>
+                <Progress value={getProgressValue(activeJob.status)} className="h-3" />
+                <div className="flex gap-2 text-xs text-muted-foreground">
+                  <span>Checked In</span>
+                  <span className="ml-auto">Job Done</span>
+                </div>
               </div>
             </CardContent>
           </Card>
         )}
 
-        {/* Main Actions */}
-        <Tabs defaultValue="reports" className="w-full">
-          <TabsList className="w-full grid grid-cols-3 mb-4">
-            <TabsTrigger value="reports">Reports</TabsTrigger>
-            <TabsTrigger value="invoices">Invoices</TabsTrigger>
-            <TabsTrigger value="alerts">Alerts</TabsTrigger>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Card className="bg-card/50">
+            <CardContent className="p-4 text-center">
+              <Car className="h-6 w-6 mx-auto mb-2 text-blue-500" />
+              <p className="text-2xl font-bold">{vehicles.length}</p>
+              <p className="text-xs text-muted-foreground">Vehicles</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 text-center">
+              <Wrench className="h-6 w-6 mx-auto mb-2 text-amber-500" />
+              <p className="text-2xl font-bold">{completedJobs}</p>
+              <p className="text-xs text-muted-foreground">Services</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 text-center">
+              <Receipt className="h-6 w-6 mx-auto mb-2 text-green-500" />
+              <p className="text-2xl font-bold">{invoices.length}</p>
+              <p className="text-xs text-muted-foreground">Invoices</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card/50">
+            <CardContent className="p-4 text-center">
+              <AlertTriangle className="h-6 w-6 mx-auto mb-2 text-red-500" />
+              <p className="text-2xl font-bold">{unpaidInvoices.length}</p>
+              <p className="text-xs text-muted-foreground">Pending</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs defaultValue="vehicles" className="w-full">
+          <TabsList className="w-full grid grid-cols-4 mb-4">
+            <TabsTrigger value="vehicles" className="text-xs md:text-sm">
+              <Car className="h-4 w-4 md:mr-1" />
+              <span className="hidden md:inline">Vehicles</span>
+            </TabsTrigger>
+            <TabsTrigger value="history" className="text-xs md:text-sm">
+              <History className="h-4 w-4 md:mr-1" />
+              <span className="hidden md:inline">History</span>
+            </TabsTrigger>
+            <TabsTrigger value="invoices" className="text-xs md:text-sm">
+              <Receipt className="h-4 w-4 md:mr-1" />
+              <span className="hidden md:inline">Invoices</span>
+            </TabsTrigger>
+            <TabsTrigger value="alerts" className="text-xs md:text-sm">
+              <Bell className="h-4 w-4 md:mr-1" />
+              <span className="hidden md:inline">Alerts</span>
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="reports" className="space-y-4">
-            <div className="grid gap-4">
-              {jobs.length > 0 ? (
-                <>
-                  <h3 className="text-lg font-display font-bold">Service History</h3>
-                  <div className="space-y-2">
-                    {jobs.map((job) => (
-                      <Card key={job.id} className="border-border/50">
-                        <CardContent className="p-4">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className="bg-secondary/30 p-2 rounded">
-                                <FileText className="h-4 w-4 text-muted-foreground" />
-                              </div>
-                              <div>
-                                <p className="font-medium text-sm">{job.status}</p>
-                                <p className="text-xs text-muted-foreground">
-                                  {new Date(job.checkInDate).toLocaleDateString()}
-                                </p>
-                              </div>
-                            </div>
-                            <Badge variant={
-                              job.status === "Job Done" ? "default" : 
-                              job.status === "Work In Progress" ? "secondary" : 
-                              "outline"
-                            }>
-                              {job.status}
-                            </Badge>
+          <TabsContent value="vehicles" className="space-y-4">
+            {vehicles.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="p-8 text-center">
+                  <Car className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <p className="text-muted-foreground">No vehicles registered yet</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4">
+                {vehicles.map((vehicle) => (
+                  <Card 
+                    key={vehicle.id} 
+                    className={`cursor-pointer transition-all ${selectedVehicle?.id === vehicle.id ? 'border-primary' : 'hover:border-primary/50'}`}
+                    onClick={() => setSelectedVehicle(vehicle)}
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="h-14 w-14 rounded-lg bg-secondary/50 flex items-center justify-center">
+                            <Car className="h-7 w-7 text-primary" />
                           </div>
-                          {job.notes && (
-                            <p className="text-xs text-muted-foreground mt-2">{job.notes}</p>
-                          )}
-                        </CardContent>
-                      </Card>
+                          <div>
+                            <h3 className="font-bold text-lg">{vehicle.make} {vehicle.model}</h3>
+                            <div className="flex gap-3 text-sm text-muted-foreground">
+                              <span className="font-mono">{vehicle.plate}</span>
+                              <span>{vehicle.year}</span>
+                              <span>{vehicle.color}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      
+                      {(vehicle.isHybrid || vehicle.mileage) && (
+                        <div className="mt-3 pt-3 border-t flex gap-4 text-xs">
+                          {vehicle.isHybrid && <Badge variant="outline">Hybrid</Badge>}
+                          {vehicle.mileage && <span className="text-muted-foreground">{vehicle.mileage.toLocaleString()} km</span>}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {selectedVehicle && inspections.length > 0 && (
+              <Card className="mt-4">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <ClipboardCheck className="h-4 w-4" /> Recent Inspections
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {inspections.slice(0, 3).map((inspection) => (
+                      <div key={inspection.id} className="flex justify-between items-center p-2 bg-secondary/20 rounded">
+                        <div>
+                          <p className="text-sm font-medium">{inspection.inspectionType} Inspection</p>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(inspection.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <Badge variant={(inspection.overallScore ?? 0) >= 70 ? "default" : "destructive"}>
+                          Score: {inspection.overallScore ?? 0}%
+                        </Badge>
+                      </div>
                     ))}
                   </div>
-                </>
-              ) : (
-                <Card className="border-border/50">
-                  <CardContent className="p-6 text-center">
-                    <p className="text-muted-foreground">No service history yet</p>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="history" className="space-y-4">
+            {jobs.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="p-8 text-center">
+                  <History className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <p className="text-muted-foreground">No service history yet</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-3">
+                {jobs.map((job) => (
+                  <Card key={job.id} className="hover:border-primary/50 transition-colors">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-full ${getStatusColor(job.status)}`}>
+                            {job.status === "Job Done" ? (
+                              <CheckCircle className="h-4 w-4 text-white" />
+                            ) : (
+                              <Clock className="h-4 w-4 text-white" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium">Job #{job.id.slice(0, 8)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(job.checkInDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={job.status === "Job Done" ? "default" : "secondary"}>
+                            {job.status}
+                          </Badge>
+                          <Button variant="ghost" size="icon" onClick={() => setSelectedJob(job)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      {job.notes && (
+                        <p className="text-sm text-muted-foreground mt-2 pl-11">{job.notes}</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="invoices" className="space-y-4">
-            <Card>
-               <CardContent className="p-0">
-                 <div className="divide-y divide-border/50">
-                    {invoices.length > 0 ? (
-                      invoices.map((invoice) => (
-                        <div key={invoice.id} className="p-4 flex items-center justify-between hover:bg-secondary/10 transition-colors cursor-pointer">
-                           <div className="flex items-center gap-3">
-                              <div className="bg-secondary/30 p-2 rounded">
-                                 <FileText className="h-5 w-5 text-muted-foreground" />
-                              </div>
-                              <div>
-                                 <p className="font-bold text-sm">Invoice #{invoice.id.slice(0, 8)}</p>
-                                 <p className="text-xs text-muted-foreground">
-                                   {new Date(invoice.createdAt).toLocaleDateString()}
-                                 </p>
-                              </div>
-                           </div>
-                           <div className="text-right">
-                              <p className="font-mono font-bold text-sm">PKR {invoice.amount.toLocaleString()}</p>
-                              <Badge variant={invoice.status === "Paid" ? "default" : "secondary"} className="text-[10px] h-5">
+            {invoices.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="p-8 text-center">
+                  <Receipt className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <p className="text-muted-foreground">No invoices yet</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <div className="p-4 bg-secondary/20 rounded-lg flex justify-between items-center">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Spent</p>
+                    <p className="text-2xl font-bold">PKR {totalSpent.toLocaleString()}</p>
+                  </div>
+                  {unpaidInvoices.length > 0 && (
+                    <div className="text-right">
+                      <p className="text-sm text-amber-500">Outstanding</p>
+                      <p className="text-xl font-bold text-amber-500">
+                        PKR {unpaidInvoices.reduce((sum, inv) => sum + inv.amount, 0).toLocaleString()}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  {invoices.map((invoice) => (
+                    <Card key={invoice.id} className="hover:border-primary/50 transition-colors">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded ${invoice.status === "Paid" ? "bg-green-500/20" : "bg-amber-500/20"}`}>
+                              <Receipt className={`h-5 w-5 ${invoice.status === "Paid" ? "text-green-500" : "text-amber-500"}`} />
+                            </div>
+                            <div>
+                              <p className="font-bold">{invoice.invoiceNumber}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(invoice.createdAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <p className="font-mono font-bold">PKR {invoice.amount.toLocaleString()}</p>
+                              <Badge variant={invoice.status === "Paid" ? "default" : "secondary"} className="text-[10px]">
                                 {invoice.status}
                               </Badge>
-                           </div>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={() => setSelectedInvoice(invoice)}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </div>
-                      ))
-                    ) : (
-                      <div className="p-6 text-center text-muted-foreground">
-                        No invoices yet
-                      </div>
-                    )}
-                 </div>
-               </CardContent>
-            </Card>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="alerts" className="space-y-4">
-            <Card className="border-amber-500/20 bg-amber-500/5">
-               <CardContent className="p-4 flex gap-4">
-                  <div className="bg-amber-500/20 p-2 rounded-full h-fit">
-                     <AlertTriangle className="h-5 w-5 text-amber-500" />
+            {unpaidInvoices.length > 0 && (
+              <Card className="border-red-500/20 bg-red-500/5">
+                <CardContent className="p-4 flex gap-4">
+                  <div className="bg-red-500/20 p-2 rounded-full h-fit">
+                    <AlertTriangle className="h-5 w-5 text-red-500" />
                   </div>
-                  <div>
-                     <h3 className="font-bold text-amber-500">Oil Change Due Soon</h3>
-                     <p className="text-sm text-muted-foreground mt-1">Your vehicle is due for an oil change in 200km or 5 days. Please schedule an appointment.</p>
-                     <Button size="sm" className="mt-3 bg-amber-500 text-black hover:bg-amber-600 border-none">Schedule Now</Button>
+                  <div className="flex-1">
+                    <h3 className="font-bold text-red-500">Payment Due</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      You have {unpaidInvoices.length} unpaid invoice(s) totaling PKR {unpaidInvoices.reduce((sum, inv) => sum + inv.amount, 0).toLocaleString()}
+                    </p>
+                    <Button size="sm" variant="destructive" className="mt-3">
+                      Pay Now
+                    </Button>
                   </div>
-               </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
             
+            <Card className="border-amber-500/20 bg-amber-500/5">
+              <CardContent className="p-4 flex gap-4">
+                <div className="bg-amber-500/20 p-2 rounded-full h-fit">
+                  <Clock className="h-5 w-5 text-amber-500" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-bold text-amber-500">Service Reminder</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Regular maintenance helps keep your vehicle running smoothly. Schedule your next service soon!
+                  </p>
+                  <Button size="sm" className="mt-3 bg-amber-500 text-black hover:bg-amber-600">
+                    <MessageCircle className="h-4 w-4 mr-1" /> Contact Workshop
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card className="border-blue-500/20 bg-blue-500/5">
-               <CardContent className="p-4 flex gap-4">
-                  <div className="bg-blue-500/20 p-2 rounded-full h-fit">
-                     <Clock className="h-5 w-5 text-blue-500" />
-                  </div>
-                  <div>
-                     <h3 className="font-bold text-blue-500">Upcoming: Tire Rotation</h3>
-                     <p className="text-sm text-muted-foreground mt-1">Recommended at 40,000km checkup.</p>
-                  </div>
-               </CardContent>
+              <CardContent className="p-4 flex gap-4">
+                <div className="bg-blue-500/20 p-2 rounded-full h-fit">
+                  <Bell className="h-5 w-5 text-blue-500" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-blue-500">Notifications Enabled</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    You'll receive updates about your vehicle service status via WhatsApp.
+                  </p>
+                </div>
+              </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </main>
+
+      <Dialog open={!!selectedJob} onOpenChange={() => setSelectedJob(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Service Timeline</DialogTitle>
+          </DialogHeader>
+          {selectedJob && (
+            <div className="space-y-4">
+              <div className="p-4 bg-secondary/20 rounded-lg">
+                <p className="text-sm text-muted-foreground">Job ID</p>
+                <p className="font-mono font-bold">{selectedJob.id.slice(0, 8)}</p>
+                <div className="mt-2 flex justify-between text-sm">
+                  <span>Status</span>
+                  <Badge className={getStatusColor(selectedJob.status)}>{selectedJob.status}</Badge>
+                </div>
+                <Progress value={getProgressValue(selectedJob.status)} className="h-2 mt-2" />
+              </div>
+
+              <ScrollArea className="h-64">
+                <div className="relative pl-6 border-l-2 border-border space-y-4">
+                  {jobTimeline.map((event, i) => (
+                    <div key={event.id} className="relative">
+                      <div className={`absolute -left-[25px] w-4 h-4 rounded-full ${getStatusColor(event.status)}`} />
+                      <div className="ml-4">
+                        <p className="font-medium text-sm">{event.title}</p>
+                        {event.description && (
+                          <p className="text-xs text-muted-foreground">{event.description}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(event.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedInvoice} onOpenChange={() => setSelectedInvoice(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Invoice Details</DialogTitle>
+          </DialogHeader>
+          {selectedInvoice && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="font-bold text-lg">{selectedInvoice.invoiceNumber}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {new Date(selectedInvoice.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <Badge variant={selectedInvoice.status === "Paid" ? "default" : "secondary"}>
+                  {selectedInvoice.status}
+                </Badge>
+              </div>
+
+              <div className="p-4 bg-secondary/20 rounded-lg space-y-2">
+                {Array.isArray(selectedInvoice.items) && selectedInvoice.items.map((item: any, i: number) => (
+                  <div key={i} className="flex justify-between text-sm">
+                    <span>{item.name}</span>
+                    <span className="font-mono">PKR {item.price.toLocaleString()}</span>
+                  </div>
+                ))}
+                <div className="border-t pt-2 mt-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Subtotal</span>
+                    <span className="font-mono">PKR {selectedInvoice.subtotal.toLocaleString()}</span>
+                  </div>
+                  {(selectedInvoice.taxAmount ?? 0) > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span>Tax ({((selectedInvoice.taxRate ?? 0) * 100).toFixed(0)}%)</span>
+                      <span className="font-mono">PKR {(selectedInvoice.taxAmount ?? 0).toLocaleString()}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-bold mt-2">
+                    <span>Total</span>
+                    <span className="font-mono">PKR {selectedInvoice.amount.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-center p-4 bg-white rounded-lg">
+                <QRCodeSVG 
+                  value={`invoice:${selectedInvoice.id}`}
+                  size={120}
+                  level="M"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1 gap-2">
+                  <Download className="h-4 w-4" /> Download
+                </Button>
+                {selectedInvoice.status === "Unpaid" && (
+                  <Button className="flex-1">Pay Now</Button>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
