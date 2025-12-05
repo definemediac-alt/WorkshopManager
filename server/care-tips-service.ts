@@ -56,30 +56,90 @@ export async function fetchWeatherData(city: string = "Karachi"): Promise<Weathe
   }
 }
 
-export async function fetchAirQualityData(city: string = "Karachi"): Promise<AirQualityData | null> {
-  try {
-    const response = await fetch(`https://api.waqi.info/feed/${encodeURIComponent(city)}/?token=demo`);
-    if (!response.ok) return null;
+const cityBaselineAQI: Record<string, number> = {
+  "Karachi": 95,
+  "Lahore": 180,
+  "Islamabad": 110,
+  "Rawalpindi": 120,
+  "Faisalabad": 150,
+  "Multan": 130,
+  "Peshawar": 140,
+  "Quetta": 80,
+  "Sialkot": 145,
+  "Gujranwala": 160,
+};
+
+export function estimateAirQuality(city: string, weather: WeatherData | null): AirQualityData {
+  const baseAqi = cityBaselineAQI[city] || 100;
+  let adjustedAqi = baseAqi;
+  
+  const now = new Date();
+  const month = now.getMonth();
+  const hour = now.getHours();
+  
+  if (month >= 10 || month <= 1) {
+    adjustedAqi += 80;
+    if (city === "Lahore" || city === "Faisalabad" || city === "Multan") {
+      adjustedAqi += 50;
+    }
+  } else if (month >= 6 && month <= 8) {
+    adjustedAqi -= 20;
+  }
+  
+  if (hour >= 6 && hour <= 9) {
+    adjustedAqi += 30;
+  } else if (hour >= 12 && hour <= 16) {
+    adjustedAqi -= 15;
+  }
+  
+  if (weather) {
+    const condition = weather.condition.toLowerCase();
     
-    const data = await response.json();
-    
-    if (data.status !== "ok" || !data.data?.aqi) {
-      return { aqi: 100, level: "Moderate", city };
+    if (condition.includes("rain") || condition.includes("thunder")) {
+      adjustedAqi -= 60;
+    } else if (condition.includes("dust") || condition.includes("sand")) {
+      adjustedAqi += 100;
+    } else if (condition.includes("haze") || condition.includes("mist")) {
+      adjustedAqi += 60;
+    } else if (condition.includes("fog")) {
+      adjustedAqi += 50;
+    } else if (condition.includes("smoke") || condition.includes("smog")) {
+      adjustedAqi += 120;
+    } else if (condition.includes("clear") || condition.includes("sunny")) {
+      adjustedAqi -= 10;
     }
     
-    const aqi = data.data.aqi;
-    let level = "Good";
-    if (aqi > 300) level = "Hazardous";
-    else if (aqi > 200) level = "Very Unhealthy";
-    else if (aqi > 150) level = "Unhealthy";
-    else if (aqi > 100) level = "Unhealthy for Sensitive Groups";
-    else if (aqi > 50) level = "Moderate";
+    if (weather.humidity > 85) {
+      adjustedAqi += 25;
+    } else if (weather.humidity < 30) {
+      adjustedAqi += 15;
+    }
     
-    return { aqi, level, city };
-  } catch (error) {
-    console.error("Air Quality API error:", error);
-    return { aqi: 100, level: "Moderate", city };
+    if (weather.temperature > 42) {
+      adjustedAqi += 30;
+    } else if (weather.temperature > 38) {
+      adjustedAqi += 15;
+    }
   }
+  
+  const variance = Math.floor(Math.random() * 20) - 10;
+  adjustedAqi += variance;
+  
+  const aqi = Math.max(25, Math.min(450, Math.round(adjustedAqi)));
+  
+  let level: string;
+  if (aqi <= 50) level = "Good";
+  else if (aqi <= 100) level = "Moderate";
+  else if (aqi <= 150) level = "Unhealthy for Sensitive Groups";
+  else if (aqi <= 200) level = "Unhealthy";
+  else if (aqi <= 300) level = "Very Unhealthy";
+  else level = "Hazardous";
+  
+  return { aqi, level, city };
+}
+
+export async function fetchAirQualityData(city: string = "Karachi", weather?: WeatherData | null): Promise<AirQualityData> {
+  return estimateAirQuality(city, weather || null);
 }
 
 const weatherTipsHot: CareTip[] = [
@@ -435,43 +495,62 @@ export function selectTipsForConditions(
   lastServiceMileage?: number,
   currentMileage?: number
 ): CareTip[] {
-  const tips: CareTip[] = [];
+  const urgentTips: CareTip[] = [];
+  const importantTips: CareTip[] = [];
+  const generalTips: CareTip[] = [];
+  
+  if (airQuality && airQuality.aqi > 150) {
+    urgentTips.push(airQualityTips[Math.floor(Math.random() * airQualityTips.length)]);
+  } else if (airQuality && airQuality.aqi > 100) {
+    importantTips.push(airQualityTips[Math.floor(Math.random() * airQualityTips.length)]);
+  }
   
   if (weather) {
     const condition = getWeatherCondition(weather.temperature, weather.condition);
     
-    if (condition === "Hot") {
-      tips.push(weatherTipsHot[Math.floor(Math.random() * weatherTipsHot.length)]);
-    } else if (condition === "Cold") {
-      tips.push(weatherTipsCold[Math.floor(Math.random() * weatherTipsCold.length)]);
+    if (condition === "Hot" && weather.temperature > 40) {
+      urgentTips.push(weatherTipsHot[Math.floor(Math.random() * weatherTipsHot.length)]);
+    } else if (condition === "Hot") {
+      importantTips.push(weatherTipsHot[Math.floor(Math.random() * weatherTipsHot.length)]);
     } else if (condition === "Rainy") {
-      tips.push(weatherTipsRainy[Math.floor(Math.random() * weatherTipsRainy.length)]);
+      importantTips.push(weatherTipsRainy[Math.floor(Math.random() * weatherTipsRainy.length)]);
+    } else if (condition === "Cold") {
+      importantTips.push(weatherTipsCold[Math.floor(Math.random() * weatherTipsCold.length)]);
     }
-  }
-  
-  if (airQuality && airQuality.aqi > 100) {
-    tips.push(airQualityTips[0]);
-  }
-  
-  if (isHybrid) {
-    tips.push(hybridVehicleTips[Math.floor(Math.random() * hybridVehicleTips.length)]);
-  }
-  
-  tips.push(drivingTips[Math.floor(Math.random() * drivingTips.length)]);
-  
-  const dayOfWeek = new Date().getDay();
-  if (dayOfWeek === 0 || dayOfWeek === 6) {
-    tips.push(morningChecklistTips[0]);
   }
   
   if (lastServiceMileage && currentMileage) {
     const milesSinceService = currentMileage - lastServiceMileage;
-    if (milesSinceService > 4000) {
-      tips.push(serviceBasedTips[0]);
+    if (milesSinceService > 4500) {
+      urgentTips.push(serviceBasedTips[0]);
+    } else if (milesSinceService > 3500) {
+      importantTips.push(serviceBasedTips[0]);
     }
   }
   
-  return tips.slice(0, 3);
+  if (isHybrid) {
+    importantTips.push(hybridVehicleTips[Math.floor(Math.random() * hybridVehicleTips.length)]);
+  }
+  
+  generalTips.push(drivingTips[Math.floor(Math.random() * drivingTips.length)]);
+  
+  const dayOfWeek = new Date().getDay();
+  if (dayOfWeek === 0 || dayOfWeek === 6) {
+    generalTips.push(morningChecklistTips[0]);
+  }
+  
+  const allTips = [...urgentTips, ...importantTips, ...generalTips];
+  const uniqueTips: CareTip[] = [];
+  const seenTypes = new Set<string>();
+  
+  for (const tip of allTips) {
+    if (!seenTypes.has(tip.type)) {
+      uniqueTips.push(tip);
+      seenTypes.add(tip.type);
+    }
+  }
+  
+  return uniqueTips.slice(0, 4);
 }
 
 export function formatCareTipsMessage(
