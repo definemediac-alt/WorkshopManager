@@ -1,19 +1,58 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { customers, mockInspections } from "@/lib/mock-data";
 import { FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, ChevronRight } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 export default function CustomerPortal() {
-  // Mock logged in user
-  const customer = customers[0];
-  const inspections = mockInspections[customer.id] || [];
-  const overallHealth = 85; // Mock score
+  const [location, setLocation] = useLocation();
+  
+  const { data: authData, isLoading: authLoading } = useQuery({
+    queryKey: ["auth"],
+    queryFn: api.auth.getMe,
+    retry: false,
+  });
+
+  const { data: vehicles = [] } = useQuery({
+    queryKey: ["customer-vehicles", authData?.customer?.id],
+    queryFn: () => api.customers.getVehicles(authData!.customer!.id),
+    enabled: !!authData?.customer?.id,
+  });
+
+  const { data: jobs = [] } = useQuery({
+    queryKey: ["customer-jobs", authData?.customer?.id],
+    queryFn: () => api.customers.getJobs(authData!.customer!.id),
+    enabled: !!authData?.customer?.id,
+  });
+
+  const { data: invoices = [] } = useQuery({
+    queryKey: ["customer-invoices", authData?.customer?.id],
+    queryFn: () => api.customers.getInvoices(authData!.customer!.id),
+    enabled: !!authData?.customer?.id,
+  });
+
+  useEffect(() => {
+    if (!authLoading && (!authData || authData.type !== "customer")) {
+      setLocation("/login");
+    }
+  }, [authData, authLoading, setLocation]);
+
+  if (authLoading || !authData?.customer) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
+
+  const customer = authData.customer;
+  const overallHealth = 85;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -35,29 +74,33 @@ export default function CustomerPortal() {
 
       <main className="p-4 md:p-8 max-w-4xl mx-auto space-y-6 pb-24">
         {/* Vehicle Status Card */}
-        <Card className="bg-gradient-to-br from-primary/20 to-card border-primary/20">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start mb-6">
-              <div>
-                <Badge className="mb-2 bg-primary text-white border-none">Active Vehicle</Badge>
-                <h1 className="text-3xl font-display font-bold">{customer.vehicle}</h1>
-                <p className="text-muted-foreground font-mono">{customer.plate}</p>
+        {vehicles.length > 0 && (
+          <Card className="bg-gradient-to-br from-primary/20 to-card border-primary/20">
+            <CardContent className="p-6">
+              <div className="flex justify-between items-start mb-6">
+                <div>
+                  <Badge className="mb-2 bg-primary text-white border-none">Active Vehicle</Badge>
+                  <h1 className="text-3xl font-display font-bold">{vehicles[0].make} {vehicles[0].model}</h1>
+                  <p className="text-muted-foreground font-mono">{vehicles[0].plate}</p>
+                </div>
+                <div className="h-12 w-12 rounded-full bg-background flex items-center justify-center">
+                  <Car className="h-6 w-6 text-primary" />
+                </div>
               </div>
-              <div className="h-12 w-12 rounded-full bg-background flex items-center justify-center">
-                <Car className="h-6 w-6 text-primary" />
+              
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Overall Health Score</span>
+                  <span className="font-bold">{overallHealth}%</span>
+                </div>
+                <Progress value={overallHealth} className="h-3 bg-background/50" />
+                <p className="text-xs text-muted-foreground mt-2">
+                  {jobs.length > 0 ? `Last Service: ${new Date(jobs[0].checkInDate).toLocaleDateString()}` : "No service history"}
+                </p>
               </div>
-            </div>
-            
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Overall Health Score</span>
-                <span className="font-bold">{overallHealth}%</span>
-              </div>
-              <Progress value={overallHealth} className="h-3 bg-background/50" />
-              <p className="text-xs text-muted-foreground mt-2">Last Inspection: {customer.lastVisit}</p>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Main Actions */}
         <Tabs defaultValue="reports" className="w-full">
@@ -69,55 +112,48 @@ export default function CustomerPortal() {
 
           <TabsContent value="reports" className="space-y-4">
             <div className="grid gap-4">
-              {/* Latest Report */}
-              <Card className="border-border/50">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg flex justify-between items-center">
-                    <span>Latest Inspection</span>
-                    <Badge variant="outline">Before Service</Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {inspections.map((item, i) => (
-                      <div key={i} className="flex items-center justify-between py-2 border-b border-border/30 last:border-0">
-                        <div className="flex items-center gap-3">
-                          <div className={`h-2 w-2 rounded-full ${item.percentage < 50 ? 'bg-red-500' : item.percentage < 80 ? 'bg-amber-500' : 'bg-green-500'}`} />
-                          <span className="text-sm font-medium">{item.name}</span>
-                        </div>
-                        <span className="text-sm font-mono">{item.percentage}%</span>
-                      </div>
+              {jobs.length > 0 ? (
+                <>
+                  <h3 className="text-lg font-display font-bold">Service History</h3>
+                  <div className="space-y-2">
+                    {jobs.map((job) => (
+                      <Card key={job.id} className="border-border/50">
+                        <CardContent className="p-4">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="bg-secondary/30 p-2 rounded">
+                                <FileText className="h-4 w-4 text-muted-foreground" />
+                              </div>
+                              <div>
+                                <p className="font-medium text-sm">{job.status}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {new Date(job.checkInDate).toLocaleDateString()}
+                                </p>
+                              </div>
+                            </div>
+                            <Badge variant={
+                              job.status === "Job Done" ? "default" : 
+                              job.status === "Work In Progress" ? "secondary" : 
+                              "outline"
+                            }>
+                              {job.status}
+                            </Badge>
+                          </div>
+                          {job.notes && (
+                            <p className="text-xs text-muted-foreground mt-2">{job.notes}</p>
+                          )}
+                        </CardContent>
+                      </Card>
                     ))}
                   </div>
-                  <div className="grid grid-cols-2 gap-4 mt-4">
-                    <Button variant="outline" className="w-full">
-                       <FileText className="h-4 w-4 mr-2" /> View Full Report
-                    </Button>
-                    <Button className="w-full" variant="secondary">
-                      <Download className="h-4 w-4 mr-2" /> Download PDF
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* History Section */}
-              <h3 className="text-lg font-display font-bold mt-4">Previous Reports</h3>
-              <div className="space-y-2">
-                 {[1, 2].map((i) => (
-                    <div key={i} className="flex items-center justify-between p-3 bg-card border border-border/50 rounded-lg">
-                       <div className="flex items-center gap-3">
-                          <div className="bg-secondary/30 p-2 rounded">
-                             <FileText className="h-4 w-4 text-muted-foreground" />
-                          </div>
-                          <div>
-                             <p className="font-medium text-sm">General Inspection</p>
-                             <p className="text-xs text-muted-foreground">Oct {20 - i}, 2023</p>
-                          </div>
-                       </div>
-                       <Button variant="ghost" size="sm">View</Button>
-                    </div>
-                 ))}
-              </div>
+                </>
+              ) : (
+                <Card className="border-border/50">
+                  <CardContent className="p-6 text-center">
+                    <p className="text-muted-foreground">No service history yet</p>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </TabsContent>
 
@@ -125,23 +161,33 @@ export default function CustomerPortal() {
             <Card>
                <CardContent className="p-0">
                  <div className="divide-y divide-border/50">
-                    {[1, 2, 3].map((inv) => (
-                      <div key={inv} className="p-4 flex items-center justify-between hover:bg-secondary/10 transition-colors cursor-pointer">
-                         <div className="flex items-center gap-3">
-                            <div className="bg-secondary/30 p-2 rounded">
-                               <FileText className="h-5 w-5 text-muted-foreground" />
-                            </div>
-                            <div>
-                               <p className="font-bold text-sm">Invoice #{1020 + inv}</p>
-                               <p className="text-xs text-muted-foreground">Dec {10 - inv}, 2023</p>
-                            </div>
-                         </div>
-                         <div className="text-right">
-                            <p className="font-mono font-bold text-sm">PKR 12,500</p>
-                            <Badge variant="secondary" className="text-[10px] h-5">Paid</Badge>
-                         </div>
+                    {invoices.length > 0 ? (
+                      invoices.map((invoice) => (
+                        <div key={invoice.id} className="p-4 flex items-center justify-between hover:bg-secondary/10 transition-colors cursor-pointer">
+                           <div className="flex items-center gap-3">
+                              <div className="bg-secondary/30 p-2 rounded">
+                                 <FileText className="h-5 w-5 text-muted-foreground" />
+                              </div>
+                              <div>
+                                 <p className="font-bold text-sm">Invoice #{invoice.id.slice(0, 8)}</p>
+                                 <p className="text-xs text-muted-foreground">
+                                   {new Date(invoice.createdAt).toLocaleDateString()}
+                                 </p>
+                              </div>
+                           </div>
+                           <div className="text-right">
+                              <p className="font-mono font-bold text-sm">PKR {invoice.amount.toLocaleString()}</p>
+                              <Badge variant={invoice.status === "Paid" ? "default" : "secondary"} className="text-[10px] h-5">
+                                {invoice.status}
+                              </Badge>
+                           </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-6 text-center text-muted-foreground">
+                        No invoices yet
                       </div>
-                    ))}
+                    )}
                  </div>
                </CardContent>
             </Card>

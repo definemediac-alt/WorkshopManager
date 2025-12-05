@@ -4,36 +4,81 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Activity, Wrench, CheckCircle, Clock, AlertTriangle, QrCode, Search, ArrowRight, Send, History } from "lucide-react";
 import { Link } from "wouter";
-import { customers, Customer } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import type { Customer, Vehicle, Job } from "@shared/schema";
 
 export default function Dashboard() {
   const [scanMode, setScanMode] = useState(false);
   const [scannedId, setScannedId] = useState("");
   const [activeCustomer, setActiveCustomer] = useState<Customer | null>(null);
+  const [activeVehicles, setActiveVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
-  
-  // Mock Status State (local for prototype)
-  const [jobStatus, setJobStatus] = useState<"Checked In" | "Work In Progress" | "Job Done">("Checked In");
+  const [currentJob, setCurrentJob] = useState<Job | null>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  const handleScan = () => {
-    // Simulating a QR scan by finding user C001
-    const found = customers.find(c => c.id === scannedId || c.plate === scannedId || "C001" === scannedId); // Default to C001 for demo
-    if (found) {
-      setActiveCustomer(found);
+  const { data: customers = [] } = useQuery({
+    queryKey: ["customers"],
+    queryFn: api.customers.getAll,
+  });
+
+  const handleScan = async () => {
+    try {
+      const result = await api.customers.searchByPlate(scannedId);
+      setActiveCustomer(result.customer);
+      const vehicles = await api.customers.getVehicles(result.customer.id);
+      setActiveVehicles(vehicles);
+      setSelectedVehicleId(result.vehicle.id);
       setScanMode(false);
-      // Default to first vehicle
-      if (found.vehicles.length > 0) {
-        setSelectedVehicleId(found.vehicles[0].id);
-      }
+      setScannedId("");
+    } catch (error: any) {
+      toast({
+        title: "Not Found",
+        description: error.message || "No vehicle found with that plate",
+        variant: "destructive",
+      });
     }
   };
 
-  const updateStatus = (status: "Checked In" | "Work In Progress" | "Job Done") => {
-    setJobStatus(status);
-    // In a real app, this would update the backend
+  const createJobMutation = useMutation({
+    mutationFn: (data: any) => api.jobs.create(data),
+    onSuccess: (job) => {
+      setCurrentJob(job);
+      toast({
+        title: "Job Created",
+        description: "Customer checked in successfully",
+      });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
+
+  const updateJobMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => api.jobs.update(id, data),
+    onSuccess: (job) => {
+      setCurrentJob(job);
+      toast({
+        title: "Status Updated",
+        description: `Job status changed to ${job.status}`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
+
+  const updateStatus = (status: string) => {
+    if (currentJob) {
+      updateJobMutation.mutate({ id: currentJob.id, data: { status } });
+    } else if (activeCustomer && selectedVehicleId) {
+      createJobMutation.mutate({
+        customerId: activeCustomer.id,
+        vehicleId: selectedVehicleId,
+        status,
+      });
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -116,7 +161,7 @@ export default function Dashboard() {
                          <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                         {activeCustomer.vehicles.map(v => (
+                         {activeVehicles.map(v => (
                             <SelectItem key={v.id} value={v.id}>
                                {v.make} {v.model} ({v.plate})
                             </SelectItem>
@@ -128,11 +173,11 @@ export default function Dashboard() {
                       <div className="bg-secondary/30 p-4 rounded-lg border border-border mt-4">
                          <div className="flex justify-between mb-2">
                             <span className="text-sm text-muted-foreground">Color</span>
-                            <span className="font-medium">{activeCustomer.vehicles.find(v => v.id === selectedVehicleId)?.color}</span>
+                            <span className="font-medium">{activeVehicles.find(v => v.id === selectedVehicleId)?.color}</span>
                          </div>
                          <div className="flex justify-between">
                             <span className="text-sm text-muted-foreground">Year</span>
-                            <span className="font-medium">{activeCustomer.vehicles.find(v => v.id === selectedVehicleId)?.year}</span>
+                            <span className="font-medium">{activeVehicles.find(v => v.id === selectedVehicleId)?.year}</span>
                          </div>
                       </div>
                    )}
@@ -144,22 +189,22 @@ export default function Dashboard() {
                       <label className="text-sm font-medium text-muted-foreground mb-2 block">Update Job Status</label>
                       <div className="grid grid-cols-3 gap-2">
                          <Button 
-                            variant={jobStatus === "Checked In" ? "default" : "outline"} 
-                            className={jobStatus === "Checked In" ? "bg-blue-600 hover:bg-blue-700" : ""}
+                            variant={currentJob?.status === "Checked In" ? "default" : "outline"} 
+                            className={currentJob?.status === "Checked In" ? "bg-blue-600 hover:bg-blue-700" : ""}
                             onClick={() => updateStatus("Checked In")}
                          >
                             Check In
                          </Button>
                          <Button 
-                            variant={jobStatus === "Work In Progress" ? "default" : "outline"}
-                            className={jobStatus === "Work In Progress" ? "bg-amber-600 hover:bg-amber-700" : ""}
+                            variant={currentJob?.status === "Work In Progress" ? "default" : "outline"}
+                            className={currentJob?.status === "Work In Progress" ? "bg-amber-600 hover:bg-amber-700" : ""}
                             onClick={() => updateStatus("Work In Progress")}
                          >
                             Work In Progress
                          </Button>
                          <Button 
-                            variant={jobStatus === "Job Done" ? "default" : "outline"}
-                            className={jobStatus === "Job Done" ? "bg-green-600 hover:bg-green-700" : ""}
+                            variant={currentJob?.status === "Job Done" ? "default" : "outline"}
+                            className={currentJob?.status === "Job Done" ? "bg-green-600 hover:bg-green-700" : ""}
                             onClick={() => updateStatus("Job Done")}
                          >
                             Job Done
@@ -172,11 +217,12 @@ export default function Dashboard() {
                          <div>
                             <p className="text-sm font-medium">Current Status</p>
                             <h3 className={`text-xl font-bold mt-1 ${
-                               jobStatus === "Checked In" ? "text-blue-500" : 
-                               jobStatus === "Work In Progress" ? "text-amber-500" : "text-green-500"
-                            }`}>{jobStatus}</h3>
+                               currentJob?.status === "Checked In" ? "text-blue-500" : 
+                               currentJob?.status === "Work In Progress" ? "text-amber-500" : 
+                               currentJob?.status === "Job Done" ? "text-green-500" : "text-gray-500"
+                            }`}>{currentJob?.status || "Not Started"}</h3>
                          </div>
-                         <Button variant="secondary" size="sm" className="gap-2">
+                         <Button variant="secondary" size="sm" className="gap-2" disabled={!currentJob}>
                             <Send className="h-4 w-4" /> Share Update
                          </Button>
                       </div>
@@ -231,13 +277,12 @@ export default function Dashboard() {
                     </div>
                     <div>
                       <p className="font-medium">{customer.name}</p>
-                      <p className="text-xs text-muted-foreground">{customer.vehicles?.[0]?.make || customer.vehicle} • {customer.plate}</p>
+                      <p className="text-xs text-muted-foreground">{customer.phone}</p>
                     </div>
                   </div>
                   <div className={`px-2 py-1 rounded text-xs font-medium ${
                     customer.status === "Active" ? "bg-blue-500/10 text-blue-400" :
-                    customer.status === "Completed" ? "bg-green-500/10 text-green-400" :
-                    "bg-amber-500/10 text-amber-400"
+                    "bg-gray-500/10 text-gray-400"
                   }`}>
                     {customer.status}
                   </div>

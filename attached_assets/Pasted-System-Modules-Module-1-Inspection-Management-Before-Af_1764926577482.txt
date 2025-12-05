@@ -1,0 +1,97 @@
+System Modules
+Module 1 Inspection Management
+Before/After inspection with 141+ points
+Category-wise health percentage bars
+Image capture for specific areas
+PDF report generation
+QR code linked detailed reports
+Digital signature support
+Module 2 Service Status Timeline
+Real-time vehicle service tracking
+Interactive timeline with status updates
+Automated customer notifications
+Technician assignment & progress
+Estimated completion time
+Live status dashboard
+Module 3 Quotation & Invoicing
+Dynamic quotation from inspection
+Print-ready compact formats
+WhatsApp PDF sharing
+QR code on invoices
+Tax calculation automation
+Payment tracking
+Module 4 Customer Management
+Complete customer database
+Service history tracking
+Automated follow-up reminders
+WhatsApp notification system
+Promotional campaign management
+Customer dashboard portal
+Module 5 Sticker & Certification
+QR sticker generation for vehicles
+Vehicle health status display
+Buyer verification system
+Certification validation (PKR 500)
+Service history access via QR
+Privacy-controlled report sharing
+Module 6 Inventory Management
+Real-time stock tracking
+Low stock alerts
+Supplier management
+Consumable usage tracking
+Reorder automation
+Inventory reporting
+Module 7 Admin & Reporting
+Dashboard analytics
+Financial reports
+Technician performance
+Customer analytics
+Revenue tracking
+Export capabilities
+Service Status Timeline
+Vehicle Check-in
+10:00 AM, Dec 4
+Customer dropped off vehicle
+
+Initial Inspection
+10:30 AM, Dec 4
+141-point inspection completed
+
+Work In Progress
+11:15 AM, Dec 4
+Brake system repair ongoing
+
+Technician: Ali R.
+Quality Check
+Estimated: 2:00 PM
+Final inspection & testing
+
+Ready for Pickup
+Estimated: 3:00 PM
+Vehicle ready for customer
+
+Current Service Status
+Vehicle: Toyota Corolla 2020
+Service ID: #SRV-2025-0456
+Current Status: Work In Progress
+Started At: 10:00 AM
+Estimated Completion: 3:00 PM
+Assigned Technician: Ali Raza
+Overall Progress
+60% Complete
+Customer Benefits:
+Real-time service tracking
+Automatic WhatsApp updates
+Photo updates of work progress
+Estimated completion time
+Technician information
+Live status via QR code
+Workshop Benefits:
+Workflow management
+Technician productivity tracking
+Service bottleneck identification
+Automated customer communication
+Service time optimization
+Digital record keeping
+Vehicle Sticker Design
+WORKSHOP PRO

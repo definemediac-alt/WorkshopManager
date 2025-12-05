@@ -7,22 +7,45 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShieldCheck, User, Wrench } from "lucide-react";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
+import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
   const [location, setLocation] = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [userType, setUserType] = useState<"admin" | "customer">("admin");
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (userType === "admin") {
-      // Mock admin login
-      setLocation("/");
-    } else {
-      // Mock customer login - in a real app we'd validate against DB
-      // For demo, any input redirects to customer portal if simulating customer
-      setLocation("/customer/portal");
+    setLoading(true);
+    
+    try {
+      if (userType === "admin") {
+        await api.auth.staffLogin(username, password);
+        toast({
+          title: "Welcome back!",
+          description: "Logged in successfully",
+        });
+        setLocation("/");
+      } else {
+        await api.auth.customerLogin(username, password);
+        toast({
+          title: "Welcome!",
+          description: "Access granted to your portal",
+        });
+        setLocation("/customer/portal");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Login Failed",
+        description: error.message || "Invalid credentials",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -76,8 +99,8 @@ export default function Login() {
                 />
               </div>
               
-              <Button type="submit" className="w-full font-bold mt-4 h-11 text-lg">
-                {userType === "admin" ? "Enter Workshop" : "View My Vehicle"}
+              <Button type="submit" className="w-full font-bold mt-4 h-11 text-lg" disabled={loading || !username || !password}>
+                {loading ? "Signing in..." : (userType === "admin" ? "Enter Workshop" : "View My Vehicle")}
               </Button>
 
               {userType === "customer" && (
