@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { ServiceReminder, Customer, Vehicle, JobFollowup } from "@shared/schema";
+import type { ServiceReminder, Customer, Vehicle, JobFollowup, Job } from "@shared/schema";
 import { format, formatDistanceToNow, isPast, isToday, addDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
@@ -43,6 +45,18 @@ export default function RemindersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState<string>("");
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [addFollowupDialogOpen, setAddFollowupDialogOpen] = useState(false);
+  const [newFollowup, setNewFollowup] = useState({
+    vehicleId: "",
+    customerId: "",
+    jobId: "",
+    category: "Followup",
+    description: "",
+    recommendedAction: "",
+    urgency: "Normal",
+    resolutionDays: 30,
+    followupDays: 7,
+  });
 
   const { data: reminders = [], isLoading } = useQuery({
     queryKey: ["reminders"],
@@ -132,6 +146,34 @@ export default function RemindersPage() {
       queryClient.invalidateQueries({ queryKey: ["followups"] });
       toast.success("Followup deleted");
     },
+  });
+
+  const createFollowupMutation = useMutation({
+    mutationFn: api.followups.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["followups"] });
+      toast.success("Followup created");
+      setAddFollowupDialogOpen(false);
+      setNewFollowup({
+        vehicleId: "",
+        customerId: "",
+        jobId: "",
+        category: "Followup",
+        description: "",
+        recommendedAction: "",
+        urgency: "Normal",
+        resolutionDays: 30,
+        followupDays: 7,
+      });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to create followup");
+    },
+  });
+
+  const { data: jobs = [] } = useQuery({
+    queryKey: ["jobs"],
+    queryFn: api.jobs.getAll,
   });
 
   const filteredReminders = reminders.filter((reminder: ServiceReminder) => {
@@ -483,6 +525,129 @@ export default function RemindersPage() {
         </Card>
       </div>
 
+      <Card className="bg-card border-border" data-testid="followups-section">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <ClipboardList className="h-5 w-5 text-primary" />
+                Pending Followups ({followups.filter((f: JobFollowup) => f.status === "Open").length})
+              </CardTitle>
+              <CardDescription>
+                Deferred work and recommendations from inspections
+              </CardDescription>
+            </div>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              className="gap-2"
+              onClick={() => setAddFollowupDialogOpen(true)}
+              data-testid="add-followup-btn"
+            >
+              <Plus className="h-4 w-4" />
+              Add Followup
+            </Button>
+          </div>
+        </CardHeader>
+          <CardContent className="space-y-3">
+            {followups.filter((f: JobFollowup) => f.status === "Open").slice(0, 5).map((followup: JobFollowup) => {
+              const vehicle = vehicles.find((v: Vehicle) => v.id === followup.vehicleId);
+              const customer = customers.find((c: Customer) => c.id === followup.customerId);
+              const dueDate = followup.baseDate ? addDays(new Date(followup.baseDate), followup.resolutionDays || 30) : null;
+              const isOverdue = dueDate && isPast(dueDate);
+              
+              return (
+                <div
+                  key={followup.id}
+                  className={`p-3 rounded-lg border ${isOverdue ? 'bg-red-500/10 border-red-500/30' : 'bg-muted/30 border-border'}`}
+                  data-testid={`followup-card-${followup.id}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge 
+                          variant={followup.urgency === "Critical" ? "destructive" : followup.urgency === "High" ? "default" : "secondary"}
+                          className="text-xs"
+                          data-testid={`followup-urgency-${followup.id}`}
+                        >
+                          {followup.urgency}
+                        </Badge>
+                        <Badge variant="outline" className="text-xs" data-testid={`followup-category-${followup.id}`}>
+                          {followup.category}
+                        </Badge>
+                        {isOverdue && (
+                          <Badge variant="destructive" className="text-xs animate-pulse">
+                            Overdue
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium mt-1" data-testid={`followup-desc-${followup.id}`}>
+                        {followup.description}
+                      </p>
+                      {followup.recommendedAction && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Action: {followup.recommendedAction}
+                        </p>
+                      )}
+                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                        {vehicle && (
+                          <span className="flex items-center gap-1">
+                            <Car className="h-3 w-3" />
+                            {vehicle.make} {vehicle.model} ({vehicle.plate})
+                          </span>
+                        )}
+                        {customer && (
+                          <span className="flex items-center gap-1">
+                            <User className="h-3 w-3" />
+                            {customer.name}
+                          </span>
+                        )}
+                        {dueDate && (
+                          <span className={`flex items-center gap-1 ${isOverdue ? 'text-red-400' : ''}`}>
+                            <Clock className="h-3 w-3" />
+                            Due {format(dueDate, "MMM d, yyyy")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 w-8 p-0 text-green-400 hover:bg-green-500/20"
+                        onClick={() => completeFollowupMutation.mutate(followup.id)}
+                        data-testid={`complete-followup-${followup.id}`}
+                        title="Mark as completed"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 w-8 p-0 text-red-400 hover:bg-red-500/20"
+                        onClick={() => {
+                          if (confirm("Delete this followup?")) {
+                            deleteFollowupMutation.mutate(followup.id);
+                          }
+                        }}
+                        data-testid={`delete-followup-${followup.id}`}
+                        title="Delete followup"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {followups.filter((f: JobFollowup) => f.status === "Open").length > 5 && (
+              <p className="text-sm text-muted-foreground text-center py-2">
+                +{followups.filter((f: JobFollowup) => f.status === "Open").length - 5} more followups
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
       <Card className="bg-card border-border">
         <CardContent className="p-4">
           <div className="flex flex-col md:flex-row gap-4">
@@ -598,6 +763,184 @@ export default function RemindersPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={addFollowupDialogOpen} onOpenChange={setAddFollowupDialogOpen}>
+        <DialogContent className="bg-card border-border max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-primary" />
+              Add New Followup
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Vehicle</Label>
+              <Select 
+                value={newFollowup.vehicleId} 
+                onValueChange={(value) => {
+                  const vehicle = vehicles.find((v: Vehicle) => v.id === value);
+                  setNewFollowup(prev => ({
+                    ...prev,
+                    vehicleId: value,
+                    customerId: vehicle?.customerId || "",
+                  }));
+                }}
+              >
+                <SelectTrigger data-testid="select-vehicle-followup">
+                  <SelectValue placeholder="Select a vehicle..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {vehicles.map((vehicle: Vehicle) => (
+                    <SelectItem key={vehicle.id} value={vehicle.id}>
+                      {vehicle.year} {vehicle.make} {vehicle.model} ({vehicle.plate})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Job (Optional)</Label>
+              <Select 
+                value={newFollowup.jobId} 
+                onValueChange={(value) => setNewFollowup(prev => ({ ...prev, jobId: value }))}
+              >
+                <SelectTrigger data-testid="select-job-followup">
+                  <SelectValue placeholder="Link to a job..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">No job selected</SelectItem>
+                  {jobs.filter((job: Job) => job.vehicleId === newFollowup.vehicleId).map((job: Job) => (
+                    <SelectItem key={job.id} value={job.id}>
+                      Job #{job.id.slice(0, 8)} - {job.status}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Category</Label>
+                <Select 
+                  value={newFollowup.category} 
+                  onValueChange={(value) => setNewFollowup(prev => ({ ...prev, category: value }))}
+                >
+                  <SelectTrigger data-testid="select-category-followup">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Remaining Work">Remaining Work</SelectItem>
+                    <SelectItem value="Followup">Followup</SelectItem>
+                    <SelectItem value="Recommendation">Recommendation</SelectItem>
+                    <SelectItem value="Deferred">Deferred</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Urgency</Label>
+                <Select 
+                  value={newFollowup.urgency} 
+                  onValueChange={(value) => setNewFollowup(prev => ({ ...prev, urgency: value }))}
+                >
+                  <SelectTrigger data-testid="select-urgency-followup">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Low">Low</SelectItem>
+                    <SelectItem value="Normal">Normal</SelectItem>
+                    <SelectItem value="High">High</SelectItem>
+                    <SelectItem value="Critical">Critical</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Textarea 
+                placeholder="Describe the work needed..."
+                value={newFollowup.description}
+                onChange={(e) => setNewFollowup(prev => ({ ...prev, description: e.target.value }))}
+                className="min-h-[80px]"
+                data-testid="input-description-followup"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Recommended Action</Label>
+              <Textarea 
+                placeholder="What action should be taken?"
+                value={newFollowup.recommendedAction}
+                onChange={(e) => setNewFollowup(prev => ({ ...prev, recommendedAction: e.target.value }))}
+                className="min-h-[60px]"
+                data-testid="input-action-followup"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Resolution Days</Label>
+                <Input 
+                  type="number"
+                  min={1}
+                  value={newFollowup.resolutionDays}
+                  onChange={(e) => setNewFollowup(prev => ({ ...prev, resolutionDays: parseInt(e.target.value) || 30 }))}
+                  data-testid="input-resolution-days"
+                />
+                <p className="text-xs text-muted-foreground">Days until work should be completed</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Followup Reminder</Label>
+                <Input 
+                  type="number"
+                  min={1}
+                  value={newFollowup.followupDays}
+                  onChange={(e) => setNewFollowup(prev => ({ ...prev, followupDays: parseInt(e.target.value) || 7 }))}
+                  data-testid="input-followup-days"
+                />
+                <p className="text-xs text-muted-foreground">Days before sending reminder</p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button 
+              variant="outline" 
+              onClick={() => setAddFollowupDialogOpen(false)}
+              data-testid="cancel-followup-btn"
+            >
+              Cancel
+            </Button>
+            <Button 
+              disabled={!newFollowup.vehicleId || !newFollowup.description || createFollowupMutation.isPending}
+              onClick={() => {
+                createFollowupMutation.mutate({
+                  vehicleId: newFollowup.vehicleId,
+                  customerId: newFollowup.customerId,
+                  jobId: newFollowup.jobId || undefined,
+                  category: newFollowup.category,
+                  description: newFollowup.description,
+                  recommendedAction: newFollowup.recommendedAction || undefined,
+                  urgency: newFollowup.urgency,
+                  resolutionDays: newFollowup.resolutionDays,
+                  followupDays: newFollowup.followupDays,
+                } as any);
+              }}
+              className="gap-2"
+              data-testid="submit-followup-btn"
+            >
+              {createFollowupMutation.isPending ? (
+                <RefreshCw className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
+              Add Followup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
