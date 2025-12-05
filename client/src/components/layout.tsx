@@ -6,25 +6,27 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LanguageToggle } from "@/components/language-toggle";
+import { useTranslation } from "react-i18next";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
 
   const navItems = [
-    { icon: LayoutDashboard, label: "Dashboard", href: "/" },
-    { icon: Clock, label: "Service Timeline", href: "/service-timeline" },
-    { icon: ClipboardCheck, label: "Inspections", href: "/inspections" },
-    { icon: FileText, label: "Estimates", href: "/quotations" },
-    { icon: Receipt, label: "Invoices", href: "/invoices" },
-    { icon: Users, label: "Customers", href: "/customers" },
-    { icon: Wrench, label: "Technicians", href: "/technicians" },
-    { icon: Package, label: "Inventory", href: "/inventory" },
-    { icon: QrCode, label: "Sticker Gen", href: "/sticker" },
-    { icon: Bell, label: "Reminders", href: "/reminders" },
-    { icon: BarChart3, label: "Reports", href: "/reports" },
-    { icon: Database, label: "CMS", href: "/cms" },
+    { icon: LayoutDashboard, labelKey: "nav.dashboard", href: "/" },
+    { icon: Clock, labelKey: "nav.serviceTimeline", href: "/service-timeline" },
+    { icon: ClipboardCheck, labelKey: "nav.inspections", href: "/inspections" },
+    { icon: FileText, labelKey: "nav.estimates", href: "/quotations" },
+    { icon: Receipt, labelKey: "nav.invoices", href: "/invoices" },
+    { icon: Users, labelKey: "nav.customers", href: "/customers" },
+    { icon: Wrench, labelKey: "nav.technicians", href: "/technicians" },
+    { icon: Package, labelKey: "nav.inventory", href: "/inventory" },
+    { icon: QrCode, labelKey: "nav.sticker", href: "/sticker" },
+    { icon: Bell, labelKey: "nav.reminders", href: "/reminders" },
+    { icon: BarChart3, labelKey: "nav.reports", href: "/reports" },
+    { icon: Database, labelKey: "nav.cms", href: "/cms" },
   ];
 
   return (
@@ -61,7 +63,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     onClick={() => setOpen(false)}
                   >
                     <item.icon className="h-5 w-5" />
-                    <span className="font-medium">{item.label}</span>
+                    <span className="font-medium">{t(item.labelKey)}</span>
                   </div>
                 </Link>
               ))}
@@ -93,7 +95,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   )}
                 >
                   <item.icon className="h-4 w-4 z-10" />
-                  <span className="font-medium text-sm z-10">{item.label}</span>
+                  <span className="font-medium text-sm z-10">{t(item.labelKey)}</span>
                   {location === item.href && (
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent w-1/2 skew-x-12 animate-shimmer" />
                   )}
@@ -102,7 +104,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
         </ScrollArea>
-        <div className="p-4 border-t border-border">
+        <div className="p-4 border-t border-border space-y-3">
+          <div className="flex justify-center">
+            <LanguageToggle />
+          </div>
           <div className="bg-secondary/30 rounded-lg p-3 text-xs text-muted-foreground text-center">
             v1.0.0 • PWA Ready
           </div>

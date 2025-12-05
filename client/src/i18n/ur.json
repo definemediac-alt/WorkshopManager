@@ -30,16 +30,19 @@
   },
   "nav": {
     "dashboard": "ڈیش بورڈ",
+    "serviceTimeline": "سروس ٹائم لائن",
     "customers": "گاہک",
     "vehicles": "گاڑیاں",
     "jobs": "کام",
     "inspections": "معائنہ",
+    "estimates": "تخمینے",
     "invoices": "بل",
     "inventory": "انوینٹری",
     "technicians": "ٹیکنیشن",
     "reminders": "یاد دہانی",
-    "sticker": "اسٹیکر اور سرٹیفیکیشن",
-    "reports": "رپورٹس"
+    "sticker": "اسٹیکر",
+    "reports": "رپورٹس",
+    "cms": "سی ایم ایس"
   },
   "portal": {
     "title": "کسٹمر پورٹل",

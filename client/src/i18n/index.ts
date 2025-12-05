@@ -8,6 +8,20 @@ const savedLanguage = typeof window !== 'undefined'
   ? localStorage.getItem('language') || 'en' 
   : 'en';
 
+const applyLanguageDirection = (lang: string) => {
+  if (typeof document !== 'undefined') {
+    if (lang === 'ur') {
+      document.documentElement.dir = 'rtl';
+      document.documentElement.lang = 'ur';
+    } else {
+      document.documentElement.dir = 'ltr';
+      document.documentElement.lang = 'en';
+    }
+  }
+};
+
+applyLanguageDirection(savedLanguage);
+
 i18n
   .use(initReactI18next)
   .init({
@@ -22,19 +36,15 @@ i18n
     }
   });
 
+i18n.on('languageChanged', (lang) => {
+  applyLanguageDirection(lang);
+});
+
 export default i18n;
 
 export const changeLanguage = (lang: 'en' | 'ur') => {
   i18n.changeLanguage(lang);
   localStorage.setItem('language', lang);
-  
-  if (lang === 'ur') {
-    document.documentElement.dir = 'rtl';
-    document.documentElement.lang = 'ur';
-  } else {
-    document.documentElement.dir = 'ltr';
-    document.documentElement.lang = 'en';
-  }
 };
 
 export const getCurrentLanguage = () => i18n.language as 'en' | 'ur';

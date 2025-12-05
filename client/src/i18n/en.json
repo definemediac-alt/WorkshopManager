@@ -30,16 +30,19 @@
   },
   "nav": {
     "dashboard": "Dashboard",
+    "serviceTimeline": "Service Timeline",
     "customers": "Customers",
     "vehicles": "Vehicles",
     "jobs": "Jobs",
     "inspections": "Inspections",
+    "estimates": "Estimates",
     "invoices": "Invoices",
     "inventory": "Inventory",
     "technicians": "Technicians",
     "reminders": "Reminders",
-    "sticker": "Sticker & Certification",
-    "reports": "Reports"
+    "sticker": "Sticker Gen",
+    "reports": "Reports",
+    "cms": "CMS"
   },
   "portal": {
     "title": "Customer Portal",
