@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema } from "@shared/schema";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -837,6 +837,190 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete reminder" });
+    }
+  });
+
+  // WhatsApp reminder routes
+  app.get("/api/reminders/whatsapp/pending", async (req, res) => {
+    try {
+      const reminders = await storage.getRemindersNeedingWhatsApp();
+      res.json(reminders);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending WhatsApp reminders" });
+    }
+  });
+
+  app.post("/api/reminders/:id/whatsapp/send", async (req, res) => {
+    try {
+      const reminder = await storage.getServiceReminder(req.params.id);
+      if (!reminder) {
+        return res.status(404).json({ error: "Reminder not found" });
+      }
+
+      const customer = await storage.getCustomer(reminder.customerId);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+
+      if (!customer.phone) {
+        return res.status(400).json({ error: "Customer has no phone number" });
+      }
+
+      const vehicle = await storage.getVehicle(reminder.vehicleId);
+      
+      // Generate WhatsApp message
+      const vehicleInfo = vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model} (${vehicle.plate})` : "your vehicle";
+      const message = `Hi ${customer.name}! This is a reminder from Newtech Autos. ${reminder.title} for ${vehicleInfo}. ${reminder.description || ''} Please contact us to schedule your service. Thank you!`;
+      
+      // Format phone number for WhatsApp (remove spaces, add country code if needed)
+      let phone = customer.phone.replace(/\s+/g, "").replace(/-/g, "");
+      if (!phone.startsWith("+")) {
+        phone = "+91" + phone; // Default to India country code
+      }
+      
+      // Generate wa.me link
+      const whatsappLink = `https://wa.me/${phone.replace("+", "")}?text=${encodeURIComponent(message)}`;
+
+      // Update reminder with WhatsApp tracking
+      const updatedReminder = await storage.updateServiceReminder(reminder.id, {
+        whatsappStatus: "Sent",
+        whatsappSentAt: new Date(),
+        whatsappMessage: message,
+        whatsappAttempts: (reminder.whatsappAttempts || 0) + 1,
+        sentAt: new Date()
+      });
+
+      res.json({
+        success: true,
+        whatsappLink,
+        message,
+        reminder: updatedReminder
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to send WhatsApp reminder" });
+    }
+  });
+
+  app.post("/api/reminders/:id/whatsapp/mark-sent", async (req, res) => {
+    try {
+      const reminder = await storage.updateServiceReminder(req.params.id, {
+        whatsappStatus: "Sent",
+        whatsappSentAt: new Date(),
+        whatsappAttempts: (req.body.attempts || 0) + 1,
+        sentAt: new Date()
+      });
+      if (!reminder) {
+        return res.status(404).json({ error: "Reminder not found" });
+      }
+      res.json(reminder);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update reminder status" });
+    }
+  });
+
+  // Job Followups Routes
+  app.get("/api/followups", async (req, res) => {
+    try {
+      const followups = await storage.getOpenFollowups();
+      res.json(followups);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch followups" });
+    }
+  });
+
+  app.get("/api/followups/job/:jobId", async (req, res) => {
+    try {
+      const followups = await storage.getJobFollowupsByJob(req.params.jobId);
+      res.json(followups);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch job followups" });
+    }
+  });
+
+  app.get("/api/followups/vehicle/:vehicleId", async (req, res) => {
+    try {
+      const followups = await storage.getJobFollowupsByVehicle(req.params.vehicleId);
+      res.json(followups);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vehicle followups" });
+    }
+  });
+
+  app.get("/api/followups/customer/:customerId", async (req, res) => {
+    try {
+      const followups = await storage.getJobFollowupsByCustomer(req.params.customerId);
+      res.json(followups);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customer followups" });
+    }
+  });
+
+  app.get("/api/followups/due", async (req, res) => {
+    try {
+      const followups = await storage.getFollowupsDueForReminder();
+      res.json(followups);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch due followups" });
+    }
+  });
+
+  app.post("/api/followups", async (req, res) => {
+    try {
+      const validData = insertJobFollowupSchema.parse(req.body);
+      const followup = await storage.createJobFollowup(validData);
+      res.status(201).json(followup);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create followup" });
+    }
+  });
+
+  app.patch("/api/followups/:id", async (req, res) => {
+    try {
+      const followup = await storage.updateJobFollowup(req.params.id, req.body);
+      if (!followup) {
+        return res.status(404).json({ error: "Followup not found" });
+      }
+      res.json(followup);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update followup" });
+    }
+  });
+
+  app.delete("/api/followups/:id", async (req, res) => {
+    try {
+      await storage.deleteJobFollowup(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete followup" });
+    }
+  });
+
+  app.post("/api/followups/:id/complete", async (req, res) => {
+    try {
+      const followup = await storage.updateJobFollowup(req.params.id, {
+        status: "Completed",
+        completedAt: new Date()
+      });
+      if (!followup) {
+        return res.status(404).json({ error: "Followup not found" });
+      }
+      res.json(followup);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to complete followup" });
+    }
+  });
+
+  // Generate reminders from followups
+  app.post("/api/followups/generate-reminders", async (req, res) => {
+    try {
+      const reminders = await storage.generateRemindersFromFollowups();
+      res.status(201).json({
+        success: true,
+        count: reminders.length,
+        reminders
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate reminders from followups" });
     }
   });
 
