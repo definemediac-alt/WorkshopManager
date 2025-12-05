@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema } from "@shared/schema";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -1021,6 +1021,50 @@ export async function registerRoutes(
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Failed to generate reminders from followups" });
+    }
+  });
+
+  // Certificate Request Routes
+  app.get("/api/certificate-requests", async (req, res) => {
+    try {
+      const requests = await storage.getAllCertificateRequests();
+      res.json(requests);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch certificate requests" });
+    }
+  });
+
+  app.get("/api/certificate-requests/customer/:customerId", async (req, res) => {
+    try {
+      const requests = await storage.getCertificateRequestsByCustomer(req.params.customerId);
+      res.json(requests);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch certificate requests" });
+    }
+  });
+
+  app.post("/api/certificate-requests", async (req, res) => {
+    try {
+      const parsed = insertCertificateRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.message });
+      }
+      const request = await storage.createCertificateRequest(parsed.data);
+      res.status(201).json(request);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create certificate request" });
+    }
+  });
+
+  app.patch("/api/certificate-requests/:id", async (req, res) => {
+    try {
+      const request = await storage.updateCertificateRequest(req.params.id, req.body);
+      if (!request) {
+        return res.status(404).json({ error: "Certificate request not found" });
+      }
+      res.json(request);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update certificate request" });
     }
   });
 

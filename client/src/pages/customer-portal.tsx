@@ -4,13 +4,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { 
   FileText, Clock, AlertTriangle, CheckCircle, Car, LogOut, Download, 
   ChevronRight, Bell, User, Phone, Mail, Calendar, Wrench, 
-  ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode, Share2, Copy, ExternalLink
+  ClipboardCheck, Receipt, History, MessageCircle, Eye, QrCode, Share2, Copy, ExternalLink,
+  ShieldCheck, Send
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
@@ -26,6 +29,9 @@ export default function CustomerPortal() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [certRequestDialogOpen, setCertRequestDialogOpen] = useState(false);
+  const [certRequestVehicleId, setCertRequestVehicleId] = useState<string>("");
+  const [certRequestSubmitted, setCertRequestSubmitted] = useState(false);
   const { toast } = useToast();
   
   const { data: authData, isLoading: authLoading } = useQuery({
@@ -69,6 +75,25 @@ export default function CustomerPortal() {
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => setLocation("/login"),
+  });
+
+  const certRequestMutation = useMutation({
+    mutationFn: (data: { vehicleId: string; customerId: string }) => 
+      api.certificateRequests.create(data),
+    onSuccess: () => {
+      setCertRequestSubmitted(true);
+      toast({
+        title: "Request Submitted",
+        description: "Your certificate request has been sent to the workshop."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to submit certificate request. Please try again.",
+        variant: "destructive"
+      });
+    }
   });
 
   useEffect(() => {
@@ -304,6 +329,37 @@ export default function CustomerPortal() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Certificate Validation Request */}
+        <Card className="border-primary/30 bg-gradient-to-r from-primary/5 to-card" data-testid="cert-validation-section">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center">
+                <ShieldCheck className="h-6 w-6 text-primary" />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-bold text-lg">Certificate Validation</h3>
+                <p className="text-sm text-muted-foreground">
+                  Request an official inspection certificate for your vehicle
+                </p>
+              </div>
+              <Button 
+                onClick={() => {
+                  setCertRequestDialogOpen(true);
+                  setCertRequestSubmitted(false);
+                  if (vehicles.length > 0) {
+                    setCertRequestVehicleId(vehicles[0].id);
+                  }
+                }}
+                className="gap-2"
+                data-testid="request-cert-btn"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Request Certificate
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
         <Tabs defaultValue="vehicles" className="w-full">
           <TabsList className="w-full grid grid-cols-4 mb-4">
@@ -662,6 +718,130 @@ export default function CustomerPortal() {
                   <Button className="flex-1">Pay Now</Button>
                 )}
               </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Certificate Validation Request Dialog */}
+      <Dialog open={certRequestDialogOpen} onOpenChange={(open) => {
+        setCertRequestDialogOpen(open);
+        if (!open) {
+          setCertRequestVehicleId("");
+          setCertRequestSubmitted(false);
+        }
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              Request Certificate Validation
+            </DialogTitle>
+          </DialogHeader>
+          
+          {certRequestSubmitted ? (
+            <div className="text-center py-8 space-y-4">
+              <div className="h-16 w-16 rounded-full bg-green-500/20 flex items-center justify-center mx-auto">
+                <CheckCircle className="h-8 w-8 text-green-500" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-green-500">Request Submitted!</h3>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Your certificate validation request has been sent to Newtech Autos. 
+                  Our team will process your request and contact you shortly.
+                </p>
+              </div>
+              <div className="p-4 bg-secondary/20 rounded-lg text-left">
+                <p className="text-xs text-muted-foreground">Expected Processing Time</p>
+                <p className="font-bold">1-2 Business Days</p>
+              </div>
+              <Button 
+                onClick={() => setCertRequestDialogOpen(false)}
+                className="w-full"
+              >
+                Done
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Request an official inspection certificate for your vehicle. 
+                The certificate will verify your vehicle's condition and service history.
+              </p>
+              
+              <div className="space-y-2">
+                <Label>Select Vehicle</Label>
+                <Select value={certRequestVehicleId} onValueChange={setCertRequestVehicleId}>
+                  <SelectTrigger data-testid="select-cert-vehicle">
+                    <SelectValue placeholder="Choose a vehicle..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vehicles.map((vehicle) => (
+                      <SelectItem key={vehicle.id} value={vehicle.id}>
+                        {vehicle.year} {vehicle.make} {vehicle.model} ({vehicle.plate})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="p-4 bg-secondary/20 rounded-lg space-y-3">
+                <p className="text-sm font-medium">Certificate includes:</p>
+                <ul className="text-sm text-muted-foreground space-y-1">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    Complete service history
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    Latest inspection report
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    Vehicle health score
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    QR code for verification
+                  </li>
+                </ul>
+              </div>
+
+              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+                <p className="text-xs text-amber-400 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  A certification fee of PKR 500 may apply
+                </p>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setCertRequestDialogOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  disabled={!certRequestVehicleId || certRequestMutation.isPending}
+                  onClick={() => {
+                    if (certRequestVehicleId && customerId) {
+                      certRequestMutation.mutate({
+                        vehicleId: certRequestVehicleId,
+                        customerId
+                      });
+                    }
+                  }}
+                  className="gap-2"
+                  data-testid="submit-cert-request-btn"
+                >
+                  {certRequestMutation.isPending ? (
+                    <div className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  {certRequestMutation.isPending ? "Submitting..." : "Submit Request"}
+                </Button>
+              </DialogFooter>
             </div>
           )}
         </DialogContent>

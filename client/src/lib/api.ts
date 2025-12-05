@@ -319,4 +319,23 @@ export const api = {
         method: "POST",
       }),
   },
+
+  certificateRequests: {
+    getAll: (): Promise<any[]> => fetchAPI("/certificate-requests"),
+    
+    getByCustomer: (customerId: string): Promise<any[]> => 
+      fetchAPI(`/certificate-requests/customer/${customerId}`),
+    
+    create: (data: { vehicleId: string; customerId: string }): Promise<any> =>
+      fetchAPI("/certificate-requests", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<any> =>
+      fetchAPI(`/certificate-requests/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+  },
 };

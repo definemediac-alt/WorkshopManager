@@ -291,3 +291,22 @@ export const insertServiceReminderSchema = createInsertSchema(serviceReminders).
 
 export type InsertServiceReminder = z.infer<typeof insertServiceReminderSchema>;
 export type ServiceReminder = typeof serviceReminders.$inferSelect;
+
+// Certificate Requests
+export const certificateRequests = pgTable("certificate_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("Pending"), // Pending, Processing, Completed, Rejected
+  notes: text("notes"),
+  processedAt: timestamp("processed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCertificateRequestSchema = createInsertSchema(certificateRequests).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertCertificateRequest = z.infer<typeof insertCertificateRequestSchema>;
+export type CertificateRequest = typeof certificateRequests.$inferSelect;

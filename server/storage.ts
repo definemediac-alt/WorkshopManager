@@ -25,6 +25,8 @@ import {
   type InsertServiceReminder,
   type JobFollowup,
   type InsertJobFollowup,
+  type CertificateRequest,
+  type InsertCertificateRequest,
   users,
   customers,
   vehicles,
@@ -37,7 +39,8 @@ import {
   inventoryUsage,
   vehicleStickers,
   serviceReminders,
-  jobFollowups
+  jobFollowups,
+  certificateRequests
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -133,6 +136,13 @@ export interface IStorage {
   updateJobFollowup(id: string, data: Partial<InsertJobFollowup>): Promise<JobFollowup | undefined>;
   deleteJobFollowup(id: string): Promise<void>;
   generateRemindersFromFollowups(): Promise<ServiceReminder[]>;
+  
+  // Certificate Requests
+  getCertificateRequest(id: string): Promise<CertificateRequest | undefined>;
+  getCertificateRequestsByCustomer(customerId: string): Promise<CertificateRequest[]>;
+  getAllCertificateRequests(): Promise<CertificateRequest[]>;
+  createCertificateRequest(request: InsertCertificateRequest): Promise<CertificateRequest>;
+  updateCertificateRequest(id: string, data: Partial<InsertCertificateRequest>): Promise<CertificateRequest | undefined>;
 }
 
 export class DbStorage implements IStorage {
@@ -587,6 +597,30 @@ export class DbStorage implements IStorage {
     }
 
     return createdReminders;
+  }
+
+  // Certificate Request implementations
+  async getCertificateRequest(id: string): Promise<CertificateRequest | undefined> {
+    const [request] = await db.select().from(certificateRequests).where(eq(certificateRequests.id, id));
+    return request;
+  }
+
+  async getCertificateRequestsByCustomer(customerId: string): Promise<CertificateRequest[]> {
+    return await db.select().from(certificateRequests).where(eq(certificateRequests.customerId, customerId)).orderBy(desc(certificateRequests.createdAt));
+  }
+
+  async getAllCertificateRequests(): Promise<CertificateRequest[]> {
+    return await db.select().from(certificateRequests).orderBy(desc(certificateRequests.createdAt));
+  }
+
+  async createCertificateRequest(request: InsertCertificateRequest): Promise<CertificateRequest> {
+    const [certRequest] = await db.insert(certificateRequests).values(request).returning();
+    return certRequest;
+  }
+
+  async updateCertificateRequest(id: string, data: Partial<InsertCertificateRequest>): Promise<CertificateRequest | undefined> {
+    const [certRequest] = await db.update(certificateRequests).set(data).where(eq(certificateRequests.id, id)).returning();
+    return certRequest;
   }
 }
 
