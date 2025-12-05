@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import type { Customer, Vehicle, Job } from "@shared/schema";
 
 export default function Dashboard() {
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const [currentJob, setCurrentJob] = useState<Job | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const { data: customers = [] } = useQuery({
     queryKey: ["customers"],
@@ -48,8 +50,8 @@ export default function Dashboard() {
       setScannedId("");
     } catch (error: any) {
       toast({
-        title: "Not Found",
-        description: error.message || "No vehicle found with that plate",
+        title: t('dashboard.notFound'),
+        description: error.message || t('dashboard.noVehicleFound'),
         variant: "destructive",
       });
     }
@@ -60,8 +62,8 @@ export default function Dashboard() {
     onSuccess: (job) => {
       setCurrentJob(job);
       toast({
-        title: "Job Created",
-        description: "Customer checked in successfully",
+        title: t('dashboard.jobCreated'),
+        description: t('dashboard.customerCheckedIn'),
       });
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
@@ -72,8 +74,8 @@ export default function Dashboard() {
     onSuccess: (job) => {
       setCurrentJob(job);
       toast({
-        title: "Status Updated",
-        description: `Job status changed to ${job.status}`,
+        title: t('dashboard.statusUpdated'),
+        description: `${t('dashboard.statusChangedTo')} ${job.status}`,
       });
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
@@ -104,34 +106,34 @@ export default function Dashboard() {
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Admin Dashboard</h1>
-          <p className="text-muted-foreground">Workshop Operations Control Center</p>
+          <h1 className="text-3xl font-display font-bold text-foreground">{t('dashboard.title')}</h1>
+          <p className="text-muted-foreground">{t('dashboard.controlCenter')}</p>
         </div>
         
         {/* QR Scan Trigger */}
         <Dialog open={scanMode} onOpenChange={setScanMode}>
           <DialogTrigger asChild>
             <Button size="lg" className="gap-2 bg-primary text-white shadow-lg shadow-primary/30 animate-pulse hover:animate-none">
-              <QrCode className="h-5 w-5" /> Scan Customer QR
+              <QrCode className="h-5 w-5" /> {t('dashboard.scanQR')}
             </Button>
           </DialogTrigger>
           <DialogContent>
              <DialogHeader>
-               <DialogTitle>Scan Customer QR Code</DialogTitle>
+               <DialogTitle>{t('dashboard.scanQR')}</DialogTitle>
              </DialogHeader>
              <div className="flex flex-col items-center justify-center py-8 space-y-4">
                 <div className="w-64 h-64 border-2 border-dashed border-primary/50 rounded-xl flex items-center justify-center bg-secondary/10 relative overflow-hidden">
                    <div className="absolute inset-0 bg-gradient-to-b from-primary/20 to-transparent h-1/2 animate-[scan_2s_ease-in-out_infinite]"></div>
                    <QrCode className="h-32 w-32 opacity-20" />
-                   <p className="text-sm text-muted-foreground absolute bottom-4">Point camera at QR code</p>
+                   <p className="text-sm text-muted-foreground absolute bottom-4">{t('dashboard.pointCamera')}</p>
                 </div>
                 <div className="flex w-full gap-2">
                    <Input 
-                     placeholder="Or enter Customer ID manually..." 
+                     placeholder={t('dashboard.orEnterManually')} 
                      value={scannedId}
                      onChange={(e) => setScannedId(e.target.value)}
                    />
-                   <Button onClick={handleScan}>Search</Button>
+                   <Button onClick={handleScan}>{t('common.search')}</Button>
                 </div>
              </div>
           </DialogContent>
@@ -144,19 +146,19 @@ export default function Dashboard() {
           <CardHeader className="bg-secondary/20 border-b border-border pb-4">
              <div className="flex justify-between items-start">
                 <div>
-                   <Badge className="mb-2">Customer Found</Badge>
+                   <Badge className="mb-2">{t('dashboard.customerFound')}</Badge>
                    <CardTitle className="text-2xl">{activeCustomer.name}</CardTitle>
                    <p className="text-muted-foreground">{activeCustomer.phone}</p>
                 </div>
                 <Button variant="ghost" size="icon" onClick={() => setActiveCustomer(null)}>
-                   <span className="sr-only">Close</span>
+                   <span className="sr-only">{t('common.close')}</span>
                    &times;
                 </Button>
              </div>
              <div className="mt-4 flex gap-2">
                 <Link href={`/customers?id=${activeCustomer.id}`}>
                    <Button variant="outline" size="sm" className="gap-2 w-full sm:w-auto">
-                      <History className="h-4 w-4" /> View Full History
+                      <History className="h-4 w-4" /> {t('dashboard.viewFullHistory')}
                    </Button>
                 </Link>
              </div>
@@ -165,7 +167,7 @@ export default function Dashboard() {
              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* Vehicle Selection */}
                 <div className="space-y-4">
-                   <label className="text-sm font-medium text-muted-foreground">Select Vehicle for Service</label>
+                   <label className="text-sm font-medium text-muted-foreground">{t('dashboard.selectVehicle')}</label>
                    <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
                       <SelectTrigger className="h-14 text-lg">
                          <SelectValue />
@@ -182,11 +184,11 @@ export default function Dashboard() {
                    {selectedVehicleId && (
                       <div className="bg-secondary/30 p-4 rounded-lg border border-border mt-4">
                          <div className="flex justify-between mb-2">
-                            <span className="text-sm text-muted-foreground">Color</span>
+                            <span className="text-sm text-muted-foreground">{t('dashboard.color')}</span>
                             <span className="font-medium">{activeVehicles.find(v => v.id === selectedVehicleId)?.color}</span>
                          </div>
                          <div className="flex justify-between">
-                            <span className="text-sm text-muted-foreground">Year</span>
+                            <span className="text-sm text-muted-foreground">{t('dashboard.year')}</span>
                             <span className="font-medium">{activeVehicles.find(v => v.id === selectedVehicleId)?.year}</span>
                          </div>
                       </div>
@@ -196,28 +198,28 @@ export default function Dashboard() {
                 {/* Status Controls */}
                 <div className="space-y-6">
                    <div>
-                      <label className="text-sm font-medium text-muted-foreground mb-2 block">Update Job Status</label>
+                      <label className="text-sm font-medium text-muted-foreground mb-2 block">{t('dashboard.updateJobStatus')}</label>
                       <div className="grid grid-cols-3 gap-2">
                          <Button 
                             variant={currentJob?.status === "Checked In" ? "default" : "outline"} 
                             className={currentJob?.status === "Checked In" ? "bg-blue-600 hover:bg-blue-700" : ""}
                             onClick={() => updateStatus("Checked In")}
                          >
-                            Check In
+                            {t('dashboard.checkIn')}
                          </Button>
                          <Button 
                             variant={currentJob?.status === "Work In Progress" ? "default" : "outline"}
                             className={currentJob?.status === "Work In Progress" ? "bg-amber-600 hover:bg-amber-700" : ""}
                             onClick={() => updateStatus("Work In Progress")}
                          >
-                            Work In Progress
+                            {t('dashboard.workInProgress')}
                          </Button>
                          <Button 
                             variant={currentJob?.status === "Job Done" ? "default" : "outline"}
                             className={currentJob?.status === "Job Done" ? "bg-green-600 hover:bg-green-700" : ""}
                             onClick={() => updateStatus("Job Done")}
                          >
-                            Job Done
+                            {t('dashboard.jobDone')}
                          </Button>
                       </div>
                    </div>
@@ -225,19 +227,19 @@ export default function Dashboard() {
                    <div className="bg-card border border-border p-4 rounded-lg">
                       <div className="flex items-center justify-between mb-4">
                          <div>
-                            <p className="text-sm font-medium">Current Status</p>
+                            <p className="text-sm font-medium">{t('dashboard.currentStatus')}</p>
                             <h3 className={`text-xl font-bold mt-1 ${
                                currentJob?.status === "Checked In" ? "text-blue-500" : 
                                currentJob?.status === "Work In Progress" ? "text-amber-500" : 
                                currentJob?.status === "Job Done" ? "text-green-500" : "text-gray-500"
-                            }`}>{currentJob?.status || "Not Started"}</h3>
+                            }`}>{currentJob?.status || t('dashboard.notStarted')}</h3>
                          </div>
                          <Button variant="secondary" size="sm" className="gap-2" disabled={!currentJob}>
-                            <Send className="h-4 w-4" /> Share Update
+                            <Send className="h-4 w-4" /> {t('dashboard.shareUpdate')}
                          </Button>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                         Clicking "Share Update" will send an automated WhatsApp message to <strong>{activeCustomer.phone}</strong> with the current vehicle status.
+                         {t('dashboard.shareUpdateHelp')}
                       </p>
                    </div>
                 </div>
@@ -249,15 +251,15 @@ export default function Dashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Active Jobs", value: String(stats?.activeJobs || 0), icon: Wrench, color: "text-blue-400", border: "border-blue-500/20" },
-          { label: "Completed Today", value: String(stats?.completedToday || 0), icon: CheckCircle, color: "text-green-400", border: "border-green-500/20" },
-          { label: "Pending Check-ins", value: String(stats?.pendingCheckins || 0), icon: Clock, color: "text-amber-400", border: "border-amber-500/20" },
-          { label: "Low Stock Items", value: String(stats?.lowStockItems || 0), icon: AlertTriangle, color: "text-red-400", border: "border-red-500/20" },
+          { labelKey: "dashboard.activeJobs", value: String(stats?.activeJobs || 0), icon: Wrench, color: "text-blue-400", border: "border-blue-500/20" },
+          { labelKey: "dashboard.completedToday", value: String(stats?.completedToday || 0), icon: CheckCircle, color: "text-green-400", border: "border-green-500/20" },
+          { labelKey: "dashboard.pendingCheckins", value: String(stats?.pendingCheckins || 0), icon: Clock, color: "text-amber-400", border: "border-amber-500/20" },
+          { labelKey: "dashboard.lowStock", value: String(stats?.lowStockItems || 0), icon: AlertTriangle, color: "text-red-400", border: "border-red-500/20" },
         ].map((stat, i) => (
           <Card key={i} className={`bg-card/50 backdrop-blur border ${stat.border}`}>
             <CardContent className="p-6 flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground font-medium">{stat.label}</p>
+                <p className="text-sm text-muted-foreground font-medium">{t(stat.labelKey)}</p>
                 <h3 className="text-3xl font-display font-bold mt-1">{stat.value}</h3>
               </div>
               <div className={`p-3 rounded-full bg-secondary/50 ${stat.color}`}>
@@ -274,7 +276,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="font-display tracking-wide flex items-center gap-2">
               <Activity className="h-5 w-5 text-primary" />
-              Recent Customers
+              {t('dashboard.recentCustomers')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -306,7 +308,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="font-display tracking-wide flex items-center gap-2">
               <Clock className="h-5 w-5 text-accent" />
-              Upcoming Reminders
+              {t('dashboard.upcomingReminders')}
             </CardTitle>
           </CardHeader>
           <CardContent>
