@@ -88,6 +88,7 @@ export const jobs = pgTable("jobs", {
   checkInDate: timestamp("check_in_date").defaultNow().notNull(),
   estimatedCompletion: timestamp("estimated_completion"),
   completionDate: timestamp("completion_date"),
+  checkOutDate: timestamp("check_out_date"), // When vehicle left the workshop
   notes: text("notes"),
   priority: text("priority").default("Normal"),
   progress: integer("progress").default(0),
