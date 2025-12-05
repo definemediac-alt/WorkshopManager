@@ -456,3 +456,56 @@ export const insertCareTipsSentLogSchema = createInsertSchema(careTipsSentLog).o
 
 export type InsertCareTipsSentLog = z.infer<typeof insertCareTipsSentLogSchema>;
 export type CareTipsSentLog = typeof careTipsSentLog.$inferSelect;
+
+// Customer QR Profiles - Unique QR codes for customer identification
+export const customerQrProfiles = pgTable("customer_qr_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }).unique(),
+  publicId: text("public_id").notNull().unique(), // Human-readable unique identifier (e.g., NTA-2024-0001)
+  qrToken: text("qr_token").notNull().unique(), // Secure random token for QR URL
+  isActive: boolean("is_active").default(true).notNull(),
+  publicAccessEnabled: boolean("public_access_enabled").default(true).notNull(), // Allow public to view limited info
+  lastScannedAt: timestamp("last_scanned_at"),
+  totalScans: integer("total_scans").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCustomerQrProfileSchema = createInsertSchema(customerQrProfiles).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true,
+  totalScans: true,
+});
+
+export type InsertCustomerQrProfile = z.infer<typeof insertCustomerQrProfileSchema>;
+export type CustomerQrProfile = typeof customerQrProfiles.$inferSelect;
+
+// Vehicle Public Access Requests - Certificate validation requests from public scanners
+export const vehicleAccessRequests = pgTable("vehicle_access_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  qrProfileId: varchar("qr_profile_id").references(() => customerQrProfiles.id, { onDelete: "set null" }),
+  requestType: text("request_type").notNull().default("certificate"), // certificate, inspection_report
+  requesterName: text("requester_name"),
+  requesterPhone: text("requester_phone"),
+  requesterEmail: text("requester_email"),
+  purpose: text("purpose"), // buying, insurance, verification
+  status: text("status").notNull().default("Pending"), // Pending, Approved, Rejected, Completed
+  adminNotes: text("admin_notes"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  processedAt: timestamp("processed_at"),
+  processedBy: varchar("processed_by").references(() => users.id),
+});
+
+export const insertVehicleAccessRequestSchema = createInsertSchema(vehicleAccessRequests).omit({ 
+  id: true, 
+  createdAt: true,
+  processedAt: true,
+});
+
+export type InsertVehicleAccessRequest = z.infer<typeof insertVehicleAccessRequestSchema>;
+export type VehicleAccessRequest = typeof vehicleAccessRequests.$inferSelect;
