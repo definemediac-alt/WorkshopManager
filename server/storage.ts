@@ -23,6 +23,8 @@ import {
   type InsertVehicleSticker,
   type ServiceReminder,
   type InsertServiceReminder,
+  type JobFollowup,
+  type InsertJobFollowup,
   users,
   customers,
   vehicles,
@@ -34,7 +36,8 @@ import {
   inventory,
   inventoryUsage,
   vehicleStickers,
-  serviceReminders
+  serviceReminders,
+  jobFollowups
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -114,9 +117,22 @@ export interface IStorage {
   getServiceRemindersByCustomer(customerId: string): Promise<ServiceReminder[]>;
   getAllServiceReminders(): Promise<ServiceReminder[]>;
   getPendingReminders(): Promise<ServiceReminder[]>;
+  getRemindersNeedingWhatsApp(): Promise<ServiceReminder[]>;
   createServiceReminder(reminder: InsertServiceReminder): Promise<ServiceReminder>;
   updateServiceReminder(id: string, data: Partial<InsertServiceReminder>): Promise<ServiceReminder | undefined>;
   deleteServiceReminder(id: string): Promise<void>;
+  
+  // Job Followups - for remaining work and followup items
+  getJobFollowup(id: string): Promise<JobFollowup | undefined>;
+  getJobFollowupsByJob(jobId: string): Promise<JobFollowup[]>;
+  getJobFollowupsByVehicle(vehicleId: string): Promise<JobFollowup[]>;
+  getJobFollowupsByCustomer(customerId: string): Promise<JobFollowup[]>;
+  getOpenFollowups(): Promise<JobFollowup[]>;
+  getFollowupsDueForReminder(): Promise<JobFollowup[]>;
+  createJobFollowup(followup: InsertJobFollowup): Promise<JobFollowup>;
+  updateJobFollowup(id: string, data: Partial<InsertJobFollowup>): Promise<JobFollowup | undefined>;
+  deleteJobFollowup(id: string): Promise<void>;
+  generateRemindersFromFollowups(): Promise<ServiceReminder[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -458,6 +474,119 @@ export class DbStorage implements IStorage {
 
   async deleteServiceReminder(id: string): Promise<void> {
     await db.delete(serviceReminders).where(eq(serviceReminders.id, id));
+  }
+
+  async getRemindersNeedingWhatsApp(): Promise<ServiceReminder[]> {
+    const today = new Date();
+    return await db.select().from(serviceReminders)
+      .where(and(
+        eq(serviceReminders.status, 'Pending'),
+        eq(serviceReminders.whatsappStatus, 'Not Sent'),
+        sql`${serviceReminders.scheduledDate} <= ${today}`
+      ))
+      .orderBy(serviceReminders.scheduledDate);
+  }
+
+  // Job Followups implementation
+  async getJobFollowup(id: string): Promise<JobFollowup | undefined> {
+    const [followup] = await db.select().from(jobFollowups).where(eq(jobFollowups.id, id));
+    return followup;
+  }
+
+  async getJobFollowupsByJob(jobId: string): Promise<JobFollowup[]> {
+    return await db.select().from(jobFollowups)
+      .where(eq(jobFollowups.jobId, jobId))
+      .orderBy(desc(jobFollowups.createdAt));
+  }
+
+  async getJobFollowupsByVehicle(vehicleId: string): Promise<JobFollowup[]> {
+    return await db.select().from(jobFollowups)
+      .where(eq(jobFollowups.vehicleId, vehicleId))
+      .orderBy(desc(jobFollowups.createdAt));
+  }
+
+  async getJobFollowupsByCustomer(customerId: string): Promise<JobFollowup[]> {
+    return await db.select().from(jobFollowups)
+      .where(eq(jobFollowups.customerId, customerId))
+      .orderBy(desc(jobFollowups.createdAt));
+  }
+
+  async getOpenFollowups(): Promise<JobFollowup[]> {
+    return await db.select().from(jobFollowups)
+      .where(eq(jobFollowups.status, 'Open'))
+      .orderBy(jobFollowups.baseDate);
+  }
+
+  async getFollowupsDueForReminder(): Promise<JobFollowup[]> {
+    const today = new Date();
+    return await db.select().from(jobFollowups)
+      .where(and(
+        eq(jobFollowups.status, 'Open'),
+        eq(jobFollowups.reminderSent, false),
+        sql`${jobFollowups.baseDate} + (${jobFollowups.resolutionDays} - ${jobFollowups.followupDays}) * INTERVAL '1 day' <= ${today}`
+      ))
+      .orderBy(jobFollowups.baseDate);
+  }
+
+  async createJobFollowup(followup: InsertJobFollowup): Promise<JobFollowup> {
+    const [created] = await db.insert(jobFollowups).values(followup).returning();
+    return created;
+  }
+
+  async updateJobFollowup(id: string, data: Partial<InsertJobFollowup>): Promise<JobFollowup | undefined> {
+    const [followup] = await db.update(jobFollowups).set(data).where(eq(jobFollowups.id, id)).returning();
+    return followup;
+  }
+
+  async deleteJobFollowup(id: string): Promise<void> {
+    await db.delete(jobFollowups).where(eq(jobFollowups.id, id));
+  }
+
+  async generateRemindersFromFollowups(): Promise<ServiceReminder[]> {
+    const dueFollowups = await this.getFollowupsDueForReminder();
+    const createdReminders: ServiceReminder[] = [];
+
+    for (const followup of dueFollowups) {
+      // Get vehicle info for the reminder
+      const vehicle = await this.getVehicle(followup.vehicleId);
+      if (!vehicle) continue;
+
+      // Calculate scheduled date based on resolution window
+      const scheduledDate = new Date(followup.baseDate);
+      scheduledDate.setDate(scheduledDate.getDate() + followup.resolutionDays);
+
+      // Map urgency to priority
+      const priorityMap: Record<string, string> = {
+        'Low': 'Low',
+        'Normal': 'Normal',
+        'High': 'High',
+        'Critical': 'Urgent'
+      };
+
+      const reminder = await this.createServiceReminder({
+        vehicleId: followup.vehicleId,
+        customerId: followup.customerId,
+        followupId: followup.id,
+        serviceType: followup.category,
+        title: `Followup: ${followup.description.substring(0, 50)}`,
+        description: `${followup.description}${followup.recommendedAction ? '\n\nRecommended Action: ' + followup.recommendedAction : ''}`,
+        priority: priorityMap[followup.urgency] || 'Normal',
+        scheduledDate,
+        aiReason: `Auto-generated from ${followup.category.toLowerCase()} item created on ${new Date(followup.baseDate).toLocaleDateString()}. Resolution window: ${followup.resolutionDays} days.`,
+        status: 'Pending',
+        whatsappStatus: 'Not Sent'
+      });
+
+      // Mark followup as reminded
+      await this.updateJobFollowup(followup.id, { 
+        reminderSent: true,
+        status: 'Reminded'
+      });
+
+      createdReminders.push(reminder);
+    }
+
+    return createdReminders;
   }
 }
 
