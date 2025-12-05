@@ -24,6 +24,8 @@ export default function Customers() {
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerWithDetails | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addVehicleDialogOpen, setAddVehicleDialogOpen] = useState(false);
+  const [credentialsDialogOpen, setCredentialsDialogOpen] = useState(false);
+  const [generatedCredentials, setGeneratedCredentials] = useState<{username: string; password: string} | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", email: "" });
   const [newVehicle, setNewVehicle] = useState({ make: "", model: "", year: "", plate: "", color: "", vin: "" });
   const { toast } = useToast();
@@ -65,12 +67,22 @@ export default function Customers() {
 
   const createCustomerMutation = useMutation({
     mutationFn: (data: { name: string; phone: string; email?: string }) => api.customers.create(data),
-    onSuccess: (customer) => {
+    onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ["customers"] });
-      toast({ title: "Customer created successfully! QR code generated automatically." });
       setAddDialogOpen(false);
       setNewCustomer({ name: "", phone: "", email: "" });
+      
+      // Show generated credentials dialog
+      if (response.generatedCredentials) {
+        setGeneratedCredentials(response.generatedCredentials);
+        setCredentialsDialogOpen(true);
+      }
+      
+      // Set selected customer (without credentials in the object)
+      const { generatedCredentials, ...customer } = response;
       setSelectedCustomer(customer);
+      
+      toast({ title: "Customer created successfully!" });
     },
     onError: () => {
       toast({ title: "Failed to create customer", variant: "destructive" });
@@ -490,6 +502,87 @@ export default function Customers() {
               data-testid="submit-vehicle-btn"
             >
               {createVehicleMutation.isPending ? "Adding..." : "Add Vehicle"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Credentials Dialog - Shows after customer creation */}
+      <Dialog open={credentialsDialogOpen} onOpenChange={setCredentialsDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl flex items-center gap-2 text-green-500">
+              <User className="h-5 w-5" /> 
+              Customer Portal Login Created!
+            </DialogTitle>
+          </DialogHeader>
+          
+          {generatedCredentials && (
+            <div className="space-y-4 py-4">
+              <div className="bg-green-500/10 border border-green-500/30 p-4 rounded-lg space-y-3">
+                <p className="text-sm text-muted-foreground mb-3">
+                  Share these login details with the customer so they can access their vehicle dashboard:
+                </p>
+                
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between bg-secondary/50 p-3 rounded-md">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Username</p>
+                      <p className="font-mono font-bold text-lg">{generatedCredentials.username}</p>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => {
+                        navigator.clipboard.writeText(generatedCredentials.username);
+                        toast({ title: "Username copied!" });
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  
+                  <div className="flex items-center justify-between bg-secondary/50 p-3 rounded-md">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Password</p>
+                      <p className="font-mono font-bold text-lg">{generatedCredentials.password}</p>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => {
+                        navigator.clipboard.writeText(generatedCredentials.password);
+                        toast({ title: "Password copied!" });
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                <Button 
+                  className="w-full mt-3 gap-2"
+                  variant="outline"
+                  onClick={() => {
+                    const text = `Your Newtech Autos Portal Login:\nUsername: ${generatedCredentials.username}\nPassword: ${generatedCredentials.password}\n\nLogin at: ${window.location.origin}/login`;
+                    navigator.clipboard.writeText(text);
+                    toast({ title: "All credentials copied! Ready to share via WhatsApp or SMS" });
+                  }}
+                  data-testid="copy-all-credentials"
+                >
+                  <Copy className="h-4 w-4" /> Copy All (for WhatsApp/SMS)
+                </Button>
+              </div>
+
+              <div className="text-xs text-amber-500/80 bg-amber-500/10 p-3 rounded-lg">
+                <strong>Important:</strong> This password is shown only once. If the customer loses it, you can reset it from their profile.
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button onClick={() => setCredentialsDialogOpen(false)} data-testid="close-credentials-dialog">
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>

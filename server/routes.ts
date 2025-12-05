@@ -198,12 +198,44 @@ export async function registerRoutes(
     try {
       const validData = insertCustomerSchema.parse(req.body);
       
-      if (validData.password) {
-        validData.password = await bcrypt.hash(validData.password, 10);
+      // Auto-generate username from phone number (remove special chars)
+      const phoneDigits = validData.phone.replace(/[^0-9]/g, '');
+      const baseUsername = phoneDigits.slice(-8); // Last 8 digits
+      let username = baseUsername;
+      
+      // Check if username exists and add suffix if needed
+      let existingCustomer = await storage.getCustomerByUsername(username);
+      let suffix = 1;
+      while (existingCustomer) {
+        username = `${baseUsername}${suffix}`;
+        existingCustomer = await storage.getCustomerByUsername(username);
+        suffix++;
       }
       
+      // Generate random password (6 characters, easy to share)
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Avoid confusing chars like 0/O, 1/I
+      let plainPassword = '';
+      for (let i = 0; i < 6; i++) {
+        plainPassword += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      
+      // Hash password for storage
+      const hashedPassword = await bcrypt.hash(plainPassword, 10);
+      
+      validData.username = username;
+      validData.password = hashedPassword;
+      
       const customer = await storage.createCustomer(validData);
-      res.status(201).json(customer);
+      
+      // Return customer with plain-text password (shown only once to admin)
+      res.status(201).json({
+        ...customer,
+        generatedCredentials: {
+          username,
+          password: plainPassword,
+          message: "Share these credentials with the customer for portal access"
+        }
+      });
     } catch (error: any) {
       res.status(400).json({ error: error.message || "Failed to create customer" });
     }
