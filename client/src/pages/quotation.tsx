@@ -4,11 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { customers } from "@/lib/mock-data";
-import { Plus, Trash2, Printer, Share2, Download } from "lucide-react";
+import { Plus, Trash2, Printer, Share2, Download, Mic } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { VoiceInput } from "@/components/ui/voice-input";
+import { useTranslation } from "react-i18next";
 
 export default function Quotation() {
+  const { t, i18n } = useTranslation();
   const [items, setItems] = useState([
     { id: 1, desc: "Oil Filter", qty: 1, price: 1500 },
     { id: 2, desc: "Engine Oil (4L)", qty: 1, price: 8500 },
@@ -21,6 +24,18 @@ export default function Quotation() {
 
   const removeItem = (id: number) => {
     setItems(items.filter(i => i.id !== id));
+  };
+
+  const updateItemDesc = (idx: number, value: string) => {
+    const newItems = [...items];
+    newItems[idx].desc = value;
+    setItems(newItems);
+  };
+
+  const updateItemPrice = (idx: number, value: string) => {
+    const newItems = [...items];
+    newItems[idx].price = parseInt(value) || 0;
+    setItems(newItems);
   };
 
   const total = items.reduce((sum, item) => sum + (item.qty * item.price), 0);
@@ -76,16 +91,23 @@ export default function Quotation() {
                    {items.map((item, idx) => (
                      <TableRow key={item.id}>
                        <TableCell>
-                         <Input 
-                            value={item.desc} 
-                            onChange={(e) => {
-                              const newItems = [...items];
-                              newItems[idx].desc = e.target.value;
-                              setItems(newItems);
-                            }}
-                            placeholder="Item name"
-                            className="bg-transparent border-none h-8 p-0 focus-visible:ring-0"
-                         />
+                         <div className="flex items-center gap-1">
+                           <Input 
+                              value={item.desc} 
+                              onChange={(e) => updateItemDesc(idx, e.target.value)}
+                              placeholder="Item name"
+                              className="bg-transparent border-none h-8 p-0 focus-visible:ring-0"
+                              data-testid={`input-item-desc-${idx}`}
+                           />
+                           <VoiceInput 
+                             onResult={(text) => updateItemDesc(idx, text)} 
+                             currentValue={item.desc}
+                             onAppend={true}
+                             size="icon"
+                             variant="ghost"
+                             className="h-6 w-6 shrink-0"
+                           />
+                         </div>
                        </TableCell>
                        <TableCell>
                          <Input 
@@ -97,19 +119,28 @@ export default function Quotation() {
                               setItems(newItems);
                             }}
                             className="w-16 bg-transparent border-none h-8 p-0 focus-visible:ring-0"
+                            data-testid={`input-item-qty-${idx}`}
                          />
                        </TableCell>
                        <TableCell>
-                         <Input 
-                            type="number" 
-                            value={item.price} 
-                            onChange={(e) => {
-                              const newItems = [...items];
-                              newItems[idx].price = parseInt(e.target.value) || 0;
-                              setItems(newItems);
-                            }}
-                            className="w-24 bg-transparent border-none h-8 p-0 focus-visible:ring-0"
-                         />
+                         <div className="flex items-center gap-1">
+                           <Input 
+                              type="number" 
+                              value={item.price} 
+                              onChange={(e) => updateItemPrice(idx, e.target.value)}
+                              className="w-20 bg-transparent border-none h-8 p-0 focus-visible:ring-0"
+                              data-testid={`input-item-price-${idx}`}
+                           />
+                           <VoiceInput 
+                             onResult={(text) => {
+                               const num = text.replace(/[^\d]/g, '');
+                               if (num) updateItemPrice(idx, num);
+                             }} 
+                             size="icon"
+                             variant="ghost"
+                             className="h-6 w-6 shrink-0"
+                           />
+                         </div>
                        </TableCell>
                        <TableCell className="font-medium">
                          {(item.qty * item.price).toLocaleString()}
