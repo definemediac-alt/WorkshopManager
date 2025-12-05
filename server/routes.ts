@@ -454,9 +454,25 @@ export async function registerRoutes(
   app.post("/api/invoices", async (req, res) => {
     try {
       const invoiceNumber = await storage.getNextInvoiceNumber();
+      
+      // Calculate discount amount based on type
+      let discountAmount = 0;
+      const { subtotal, taxAmount = 0, discountType = 'none', discountValue = 0 } = req.body;
+      
+      if (discountType === 'percentage' && discountValue > 0) {
+        discountAmount = Math.round(subtotal * discountValue / 100);
+      } else if (discountType === 'amount' && discountValue > 0) {
+        discountAmount = Math.min(discountValue, subtotal); // Cap at subtotal to prevent negative
+      }
+      
+      // Calculate final amount
+      const finalAmount = subtotal + (taxAmount || 0) - discountAmount;
+      
       const validData = insertInvoiceSchema.parse({
         ...req.body,
         invoiceNumber,
+        discountAmount,
+        amount: Math.max(0, finalAmount), // Ensure non-negative
       });
       const invoice = await storage.createInvoice(validData);
       res.status(201).json(invoice);
@@ -467,6 +483,31 @@ export async function registerRoutes(
 
   app.patch("/api/invoices/:id", async (req, res) => {
     try {
+      // If discount-related fields are being updated, recalculate
+      if (req.body.discountType !== undefined || req.body.discountValue !== undefined || req.body.subtotal !== undefined) {
+        const existingInvoice = await storage.getInvoice(req.params.id);
+        if (!existingInvoice) {
+          return res.status(404).json({ error: "Invoice not found" });
+        }
+        
+        const subtotal = req.body.subtotal ?? existingInvoice.subtotal;
+        const taxAmount = req.body.taxAmount ?? existingInvoice.taxAmount ?? 0;
+        const discountType = req.body.discountType ?? existingInvoice.discountType ?? 'none';
+        const discountValue = req.body.discountValue ?? existingInvoice.discountValue ?? 0;
+        
+        let discountAmount = 0;
+        if (discountType === 'percentage' && discountValue > 0) {
+          discountAmount = Math.round(subtotal * discountValue / 100);
+        } else if (discountType === 'amount' && discountValue > 0) {
+          discountAmount = Math.min(discountValue, subtotal);
+        }
+        
+        const finalAmount = subtotal + taxAmount - discountAmount;
+        
+        req.body.discountAmount = discountAmount;
+        req.body.amount = Math.max(0, finalAmount);
+      }
+      
       const invoice = await storage.updateInvoice(req.params.id, req.body);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
