@@ -1,4 +1,4 @@
-import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline, ServiceReminder, JobFollowup } from "@shared/schema";
+import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline, ServiceReminder, JobFollowup, ExpectedInquiry } from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -336,6 +336,51 @@ export const api = {
       fetchAPI(`/certificate-requests/${id}`, {
         method: "PATCH",
         body: JSON.stringify(data),
+      }),
+  },
+
+  inquiries: {
+    getAll: (): Promise<ExpectedInquiry[]> => fetchAPI("/inquiries"),
+    
+    getPending: (): Promise<ExpectedInquiry[]> => fetchAPI("/inquiries/pending"),
+    
+    getNeedingReminder: (): Promise<ExpectedInquiry[]> => fetchAPI("/inquiries/needing-reminder"),
+    
+    getById: (id: string): Promise<ExpectedInquiry> => fetchAPI(`/inquiries/${id}`),
+    
+    create: (data: any): Promise<ExpectedInquiry> =>
+      fetchAPI("/inquiries", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<ExpectedInquiry> =>
+      fetchAPI(`/inquiries/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    
+    markVisited: (id: string): Promise<ExpectedInquiry> =>
+      fetchAPI(`/inquiries/${id}/visited`, {
+        method: "POST",
+      }),
+    
+    disableReminders: (id: string): Promise<ExpectedInquiry> =>
+      fetchAPI(`/inquiries/${id}/disable`, {
+        method: "POST",
+      }),
+    
+    sendReminder: (id: string): Promise<{
+      success: boolean;
+      inquiry: ExpectedInquiry;
+      message: string;
+    }> => fetchAPI(`/inquiries/${id}/send-reminder`, {
+        method: "POST",
+      }),
+    
+    delete: (id: string): Promise<{ success: boolean }> =>
+      fetchAPI(`/inquiries/${id}`, {
+        method: "DELETE",
       }),
   },
 };
