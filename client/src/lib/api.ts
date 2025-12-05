@@ -407,4 +407,47 @@ export const api = {
         method: "DELETE",
       }),
   },
+
+  loyalty: {
+    getAllRewards: (): Promise<any[]> => fetchAPI("/loyalty/rewards"),
+    
+    getPendingRewards: (): Promise<any[]> => fetchAPI("/loyalty/rewards/pending"),
+    
+    getCustomerLoyalty: (customerId: string): Promise<{
+      rewards: any[];
+      stats: any | null;
+    }> => fetchAPI(`/loyalty/customer/${customerId}`),
+    
+    getUnredeemedRewards: (customerId: string): Promise<any[]> => 
+      fetchAPI(`/loyalty/customer/${customerId}/unredeemed`),
+    
+    getAllStats: (): Promise<any[]> => fetchAPI("/loyalty/stats"),
+    
+    notifyCustomer: (rewardId: string): Promise<{
+      success: boolean;
+      reward: any;
+      whatsappUrl: string;
+      message: string;
+    }> => fetchAPI(`/loyalty/rewards/${rewardId}/notify`, {
+        method: "POST",
+      }),
+    
+    redeemReward: (rewardId: string, jobId: string): Promise<{
+      success: boolean;
+      reward: any;
+    }> => fetchAPI(`/loyalty/rewards/${rewardId}/redeem`, {
+        method: "POST",
+        body: JSON.stringify({ jobId }),
+      }),
+    
+    trackService: (customerId: string, vehicleId?: string, jobId?: string): Promise<{
+      success: boolean;
+      stats: any;
+      newReward: any | null;
+      nextRewardAt: number;
+    }> => fetchAPI("/loyalty/track-service", {
+        method: "POST",
+        body: JSON.stringify({ customerId, vehicleId, jobId }),
+      }),
+  },
 };

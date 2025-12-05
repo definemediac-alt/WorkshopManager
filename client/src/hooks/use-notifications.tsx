@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 interface NotificationMessage {
-  type: "customer_login" | "customer_logout" | "admin_login" | "admin_logout";
+  type: "customer_login" | "customer_logout" | "admin_login" | "admin_logout" | "loyalty_reward_earned";
   message: string;
   customerName?: string;
   customerId?: string;
   adminName?: string;
   adminId?: string;
+  serviceNumber?: number;
+  rewardType?: string;
   timestamp: string;
 }
 
@@ -87,11 +89,17 @@ export function useNotifications({ userType, userId, userName, enabled }: UseNot
           playNotificationSound();
 
           const isLogin = notification.type === "customer_login" || notification.type === "admin_login";
+          const isLoyaltyReward = notification.type === "loyalty_reward_earned";
+          
+          let title = isLogin ? "🔔 New Login" : "👋 Logged Out";
+          if (isLoyaltyReward) {
+            title = "🎉 Loyalty Reward Earned!";
+          }
           
           toast({
-            title: isLogin ? "🔔 New Login" : "👋 Logged Out",
+            title,
             description: notification.message,
-            duration: 5000,
+            duration: isLoyaltyReward ? 10000 : 5000,
           });
         } catch (error) {
           console.error("[Notifications] Error parsing message:", error);
