@@ -151,8 +151,10 @@ export const invoices = pgTable("invoices", {
   subtotal: integer("subtotal").notNull(),
   taxRate: integer("tax_rate").default(0),
   taxAmount: integer("tax_amount").default(0),
-  discount: integer("discount").default(0),
-  amount: integer("amount").notNull(),
+  discountType: text("discount_type").default("none"), // none, percentage, amount
+  discountValue: integer("discount_value").default(0), // The entered value (percentage or fixed amount)
+  discountAmount: integer("discount_amount").default(0), // The calculated discount amount in currency
+  amount: integer("amount").notNull(), // Final total after discount
   status: text("status").notNull().default("Unpaid"),
   items: jsonb("items").notNull(),
   dueDate: timestamp("due_date"),
