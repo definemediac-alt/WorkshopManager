@@ -1,4 +1,4 @@
-import type { Customer, Vehicle, Job, Inspection, Invoice } from "@shared/schema";
+import type { Customer, Vehicle, Job, Inspection, Invoice, Technician, Inventory, InventoryUsage, VehicleSticker, JobTimeline } from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -38,6 +38,35 @@ export const api = {
     getMe: () => fetchAPI("/auth/me"),
   },
 
+  dashboard: {
+    getStats: (): Promise<{
+      activeJobs: number;
+      completedToday: number;
+      pendingCheckins: number;
+      lowStockItems: number;
+      totalRevenue: number;
+      monthlyRevenue: number;
+    }> => fetchAPI("/dashboard/stats"),
+  },
+
+  technicians: {
+    getAll: (): Promise<Technician[]> => fetchAPI("/technicians"),
+    
+    getById: (id: string): Promise<Technician> => fetchAPI(`/technicians/${id}`),
+    
+    create: (data: any): Promise<Technician> =>
+      fetchAPI("/technicians", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<Technician> =>
+      fetchAPI(`/technicians/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+  },
+
   customers: {
     getAll: (): Promise<Customer[]> => fetchAPI("/customers"),
     
@@ -68,6 +97,8 @@ export const api = {
   vehicles: {
     getById: (id: string): Promise<Vehicle> => fetchAPI(`/vehicles/${id}`),
     
+    getInspections: (id: string): Promise<Inspection[]> => fetchAPI(`/vehicles/${id}/inspections`),
+    
     create: (data: any): Promise<Vehicle> =>
       fetchAPI("/vehicles", {
         method: "POST",
@@ -80,6 +111,8 @@ export const api = {
     
     getById: (id: string): Promise<Job> => fetchAPI(`/jobs/${id}`),
     
+    getTimeline: (id: string): Promise<JobTimeline[]> => fetchAPI(`/jobs/${id}/timeline`),
+    
     create: (data: any): Promise<Job> =>
       fetchAPI("/jobs", {
         method: "POST",
@@ -91,9 +124,17 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify(data),
       }),
+    
+    addTimelineEvent: (jobId: string, data: any): Promise<JobTimeline> =>
+      fetchAPI(`/jobs/${jobId}/timeline`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
   },
 
   inspections: {
+    getById: (id: string): Promise<Inspection> => fetchAPI(`/inspections/${id}`),
+    
     getByJob: (jobId: string): Promise<Inspection[]> =>
       fetchAPI(`/inspections/job/${jobId}`),
     
@@ -105,7 +146,11 @@ export const api = {
   },
 
   invoices: {
+    getAll: (): Promise<Invoice[]> => fetchAPI("/invoices"),
+    
     getById: (id: string): Promise<Invoice> => fetchAPI(`/invoices/${id}`),
+    
+    getNextNumber: (): Promise<{ invoiceNumber: string }> => fetchAPI("/invoices/next-number"),
     
     create: (data: any): Promise<Invoice> =>
       fetchAPI("/invoices", {
@@ -115,6 +160,56 @@ export const api = {
     
     update: (id: string, data: any): Promise<Invoice> =>
       fetchAPI(`/invoices/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+  },
+
+  inventory: {
+    getAll: (): Promise<Inventory[]> => fetchAPI("/inventory"),
+    
+    getLowStock: (): Promise<Inventory[]> => fetchAPI("/inventory/low-stock"),
+    
+    getById: (id: string): Promise<Inventory> => fetchAPI(`/inventory/${id}`),
+    
+    create: (data: any): Promise<Inventory> =>
+      fetchAPI("/inventory", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<Inventory> =>
+      fetchAPI(`/inventory/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    
+    recordUsage: (data: any): Promise<InventoryUsage> =>
+      fetchAPI("/inventory/usage", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+  },
+
+  stickers: {
+    getByVehicle: (vehicleId: string): Promise<VehicleSticker> =>
+      fetchAPI(`/stickers/vehicle/${vehicleId}`),
+    
+    verify: (qrCode: string): Promise<{
+      sticker: VehicleSticker;
+      vehicle: Vehicle;
+      customer: { name: string; phone: string };
+      lastInspection: Inspection | null;
+    }> => fetchAPI(`/stickers/verify/${qrCode}`),
+    
+    create: (data: any): Promise<VehicleSticker> =>
+      fetchAPI("/stickers", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    
+    update: (id: string, data: any): Promise<VehicleSticker> =>
+      fetchAPI(`/stickers/${id}`, {
         method: "PATCH",
         body: JSON.stringify(data),
       }),

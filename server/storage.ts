@@ -7,24 +7,44 @@ import {
   type InsertVehicle,
   type Job,
   type InsertJob,
+  type JobTimeline,
+  type InsertJobTimeline,
   type Inspection,
   type InsertInspection,
   type Invoice,
   type InsertInvoice,
+  type Technician,
+  type InsertTechnician,
+  type Inventory,
+  type InsertInventory,
+  type InventoryUsage,
+  type InsertInventoryUsage,
+  type VehicleSticker,
+  type InsertVehicleSticker,
   users,
   customers,
   vehicles,
   jobs,
+  jobTimeline,
   inspections,
-  invoices
+  invoices,
+  technicians,
+  inventory,
+  inventoryUsage,
+  vehicleStickers
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, lt, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  getTechnician(id: string): Promise<Technician | undefined>;
+  getAllTechnicians(): Promise<Technician[]>;
+  createTechnician(tech: InsertTechnician): Promise<Technician>;
+  updateTechnician(id: string, data: Partial<InsertTechnician>): Promise<Technician | undefined>;
   
   getCustomer(id: string): Promise<Customer | undefined>;
   getCustomerByUsername(username: string): Promise<Customer | undefined>;
@@ -45,14 +65,44 @@ export interface IStorage {
   createJob(job: InsertJob): Promise<Job>;
   updateJob(id: string, data: Partial<InsertJob>): Promise<Job | undefined>;
   
+  getJobTimelineByJob(jobId: string): Promise<JobTimeline[]>;
+  createJobTimeline(event: InsertJobTimeline): Promise<JobTimeline>;
+  
   getInspection(id: string): Promise<Inspection | undefined>;
   getInspectionsByJob(jobId: string): Promise<Inspection[]>;
+  getInspectionsByVehicle(vehicleId: string): Promise<Inspection[]>;
   createInspection(inspection: InsertInspection): Promise<Inspection>;
   
   getInvoice(id: string): Promise<Invoice | undefined>;
   getInvoicesByCustomer(customerId: string): Promise<Invoice[]>;
+  getAllInvoices(): Promise<Invoice[]>;
   createInvoice(invoice: InsertInvoice): Promise<Invoice>;
   updateInvoice(id: string, data: Partial<InsertInvoice>): Promise<Invoice | undefined>;
+  getNextInvoiceNumber(): Promise<string>;
+  
+  getInventoryItem(id: string): Promise<Inventory | undefined>;
+  getAllInventory(): Promise<Inventory[]>;
+  getLowStockItems(): Promise<Inventory[]>;
+  createInventoryItem(item: InsertInventory): Promise<Inventory>;
+  updateInventoryItem(id: string, data: Partial<InsertInventory>): Promise<Inventory | undefined>;
+  
+  createInventoryUsage(usage: InsertInventoryUsage): Promise<InventoryUsage>;
+  getInventoryUsageByJob(jobId: string): Promise<InventoryUsage[]>;
+  
+  getVehicleSticker(id: string): Promise<VehicleSticker | undefined>;
+  getVehicleStickerByQR(qrCode: string): Promise<VehicleSticker | undefined>;
+  getVehicleStickerByVehicle(vehicleId: string): Promise<VehicleSticker | undefined>;
+  createVehicleSticker(sticker: InsertVehicleSticker): Promise<VehicleSticker>;
+  updateVehicleSticker(id: string, data: Partial<InsertVehicleSticker>): Promise<VehicleSticker | undefined>;
+  
+  getDashboardStats(): Promise<{
+    activeJobs: number;
+    completedToday: number;
+    pendingCheckins: number;
+    lowStockItems: number;
+    totalRevenue: number;
+    monthlyRevenue: number;
+  }>;
 }
 
 export class DbStorage implements IStorage {
@@ -69,6 +119,25 @@ export class DbStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async getTechnician(id: string): Promise<Technician | undefined> {
+    const [tech] = await db.select().from(technicians).where(eq(technicians.id, id));
+    return tech;
+  }
+
+  async getAllTechnicians(): Promise<Technician[]> {
+    return await db.select().from(technicians).orderBy(desc(technicians.createdAt));
+  }
+
+  async createTechnician(insertTech: InsertTechnician): Promise<Technician> {
+    const [tech] = await db.insert(technicians).values(insertTech).returning();
+    return tech;
+  }
+
+  async updateTechnician(id: string, data: Partial<InsertTechnician>): Promise<Technician | undefined> {
+    const [tech] = await db.update(technicians).set(data).where(eq(technicians.id, id)).returning();
+    return tech;
   }
 
   async getCustomer(id: string): Promise<Customer | undefined> {
@@ -146,6 +215,15 @@ export class DbStorage implements IStorage {
     return job;
   }
 
+  async getJobTimelineByJob(jobId: string): Promise<JobTimeline[]> {
+    return await db.select().from(jobTimeline).where(eq(jobTimeline.jobId, jobId)).orderBy(desc(jobTimeline.createdAt));
+  }
+
+  async createJobTimeline(event: InsertJobTimeline): Promise<JobTimeline> {
+    const [timeline] = await db.insert(jobTimeline).values(event).returning();
+    return timeline;
+  }
+
   async getInspection(id: string): Promise<Inspection | undefined> {
     const [inspection] = await db.select().from(inspections).where(eq(inspections.id, id));
     return inspection;
@@ -153,6 +231,10 @@ export class DbStorage implements IStorage {
 
   async getInspectionsByJob(jobId: string): Promise<Inspection[]> {
     return await db.select().from(inspections).where(eq(inspections.jobId, jobId)).orderBy(desc(inspections.createdAt));
+  }
+
+  async getInspectionsByVehicle(vehicleId: string): Promise<Inspection[]> {
+    return await db.select().from(inspections).where(eq(inspections.vehicleId, vehicleId)).orderBy(desc(inspections.createdAt));
   }
 
   async createInspection(insertInspection: InsertInspection): Promise<Inspection> {
@@ -169,6 +251,10 @@ export class DbStorage implements IStorage {
     return await db.select().from(invoices).where(eq(invoices.customerId, customerId)).orderBy(desc(invoices.createdAt));
   }
 
+  async getAllInvoices(): Promise<Invoice[]> {
+    return await db.select().from(invoices).orderBy(desc(invoices.createdAt));
+  }
+
   async createInvoice(insertInvoice: InsertInvoice): Promise<Invoice> {
     const [invoice] = await db.insert(invoices).values(insertInvoice).returning();
     return invoice;
@@ -177,6 +263,135 @@ export class DbStorage implements IStorage {
   async updateInvoice(id: string, data: Partial<InsertInvoice>): Promise<Invoice | undefined> {
     const [invoice] = await db.update(invoices).set(data).where(eq(invoices.id, id)).returning();
     return invoice;
+  }
+
+  async getNextInvoiceNumber(): Promise<string> {
+    const year = new Date().getFullYear();
+    const result = await db.select({ count: sql<number>`count(*)` }).from(invoices);
+    const count = (result[0]?.count || 0) + 1;
+    return `INV-${year}-${String(count).padStart(4, '0')}`;
+  }
+
+  async getInventoryItem(id: string): Promise<Inventory | undefined> {
+    const [item] = await db.select().from(inventory).where(eq(inventory.id, id));
+    return item;
+  }
+
+  async getAllInventory(): Promise<Inventory[]> {
+    return await db.select().from(inventory).orderBy(inventory.name);
+  }
+
+  async getLowStockItems(): Promise<Inventory[]> {
+    return await db.select().from(inventory).where(
+      sql`${inventory.quantity} <= ${inventory.minQuantity}`
+    );
+  }
+
+  async createInventoryItem(item: InsertInventory): Promise<Inventory> {
+    const [created] = await db.insert(inventory).values(item).returning();
+    return created;
+  }
+
+  async updateInventoryItem(id: string, data: Partial<InsertInventory>): Promise<Inventory | undefined> {
+    const [item] = await db.update(inventory).set(data).where(eq(inventory.id, id)).returning();
+    return item;
+  }
+
+  async createInventoryUsage(usage: InsertInventoryUsage): Promise<InventoryUsage> {
+    const [created] = await db.insert(inventoryUsage).values(usage).returning();
+    if (usage.usageType === 'used') {
+      await db.update(inventory)
+        .set({ quantity: sql`${inventory.quantity} - ${usage.quantity}` })
+        .where(eq(inventory.id, usage.inventoryId));
+    } else if (usage.usageType === 'restocked') {
+      await db.update(inventory)
+        .set({ 
+          quantity: sql`${inventory.quantity} + ${usage.quantity}`,
+          lastRestocked: new Date()
+        })
+        .where(eq(inventory.id, usage.inventoryId));
+    }
+    return created;
+  }
+
+  async getInventoryUsageByJob(jobId: string): Promise<InventoryUsage[]> {
+    return await db.select().from(inventoryUsage).where(eq(inventoryUsage.jobId, jobId));
+  }
+
+  async getVehicleSticker(id: string): Promise<VehicleSticker | undefined> {
+    const [sticker] = await db.select().from(vehicleStickers).where(eq(vehicleStickers.id, id));
+    return sticker;
+  }
+
+  async getVehicleStickerByQR(qrCode: string): Promise<VehicleSticker | undefined> {
+    const [sticker] = await db.select().from(vehicleStickers).where(eq(vehicleStickers.qrCode, qrCode));
+    return sticker;
+  }
+
+  async getVehicleStickerByVehicle(vehicleId: string): Promise<VehicleSticker | undefined> {
+    const [sticker] = await db.select().from(vehicleStickers).where(eq(vehicleStickers.vehicleId, vehicleId));
+    return sticker;
+  }
+
+  async createVehicleSticker(sticker: InsertVehicleSticker): Promise<VehicleSticker> {
+    const [created] = await db.insert(vehicleStickers).values(sticker).returning();
+    return created;
+  }
+
+  async updateVehicleSticker(id: string, data: Partial<InsertVehicleSticker>): Promise<VehicleSticker | undefined> {
+    const [sticker] = await db.update(vehicleStickers).set(data).where(eq(vehicleStickers.id, id)).returning();
+    return sticker;
+  }
+
+  async getDashboardStats(): Promise<{
+    activeJobs: number;
+    completedToday: number;
+    pendingCheckins: number;
+    lowStockItems: number;
+    totalRevenue: number;
+    monthlyRevenue: number;
+  }> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    const [activeResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(jobs)
+      .where(sql`${jobs.status} != 'Job Done'`);
+
+    const [completedResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(jobs)
+      .where(and(
+        eq(jobs.status, 'Job Done'),
+        sql`${jobs.completionDate} >= ${today}`
+      ));
+
+    const [pendingResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(jobs)
+      .where(eq(jobs.status, 'Checked In'));
+
+    const lowStock = await this.getLowStockItems();
+
+    const [totalRevenueResult] = await db.select({ sum: sql<number>`COALESCE(SUM(${invoices.amount}), 0)` })
+      .from(invoices)
+      .where(eq(invoices.status, 'Paid'));
+
+    const [monthlyRevenueResult] = await db.select({ sum: sql<number>`COALESCE(SUM(${invoices.amount}), 0)` })
+      .from(invoices)
+      .where(and(
+        eq(invoices.status, 'Paid'),
+        sql`${invoices.paidAt} >= ${monthStart}`
+      ));
+
+    return {
+      activeJobs: Number(activeResult?.count || 0),
+      completedToday: Number(completedResult?.count || 0),
+      pendingCheckins: Number(pendingResult?.count || 0),
+      lowStockItems: lowStock.length,
+      totalRevenue: Number(totalRevenueResult?.sum || 0),
+      monthlyRevenue: Number(monthlyRevenueResult?.sum || 0),
+    };
   }
 }
 

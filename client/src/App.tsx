@@ -12,6 +12,10 @@ import Customers from "@/pages/customers";
 import Sticker from "@/pages/sticker";
 import Login from "@/pages/login";
 import CustomerPortal from "@/pages/customer-portal";
+import InventoryPage from "@/pages/inventory";
+import ServiceTimelinePage from "@/pages/service-timeline";
+import ReportsPage from "@/pages/reports";
+import TechniciansPage from "@/pages/technicians";
 
 function AdminRoutes() {
   return (
@@ -23,6 +27,10 @@ function AdminRoutes() {
         <Route path="/invoices" component={Invoices} />
         <Route path="/customers" component={Customers} />
         <Route path="/sticker" component={Sticker} />
+        <Route path="/inventory" component={InventoryPage} />
+        <Route path="/service-timeline" component={ServiceTimelinePage} />
+        <Route path="/reports" component={ReportsPage} />
+        <Route path="/technicians" component={TechniciansPage} />
         {/* Default catch-all within admin layout */}
         <Route component={NotFound} />
       </Switch>

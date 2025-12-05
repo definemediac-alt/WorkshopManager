@@ -27,6 +27,16 @@ export default function Dashboard() {
     queryFn: api.customers.getAll,
   });
 
+  const { data: stats } = useQuery({
+    queryKey: ["dashboard-stats"],
+    queryFn: api.dashboard.getStats,
+  });
+
+  const { data: jobs = [] } = useQuery({
+    queryKey: ["jobs"],
+    queryFn: api.jobs.getAll,
+  });
+
   const handleScan = async () => {
     try {
       const result = await api.customers.searchByPlate(scannedId);
@@ -239,10 +249,10 @@ export default function Dashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Active Jobs", value: "12", icon: Wrench, color: "text-blue-400", border: "border-blue-500/20" },
-          { label: "Completed Today", value: "8", icon: CheckCircle, color: "text-green-400", border: "border-green-500/20" },
-          { label: "Pending Check-ins", value: "5", icon: Clock, color: "text-amber-400", border: "border-amber-500/20" },
-          { label: "Critical Issues", value: "3", icon: AlertTriangle, color: "text-red-400", border: "border-red-500/20" },
+          { label: "Active Jobs", value: String(stats?.activeJobs || 0), icon: Wrench, color: "text-blue-400", border: "border-blue-500/20" },
+          { label: "Completed Today", value: String(stats?.completedToday || 0), icon: CheckCircle, color: "text-green-400", border: "border-green-500/20" },
+          { label: "Pending Check-ins", value: String(stats?.pendingCheckins || 0), icon: Clock, color: "text-amber-400", border: "border-amber-500/20" },
+          { label: "Low Stock Items", value: String(stats?.lowStockItems || 0), icon: AlertTriangle, color: "text-red-400", border: "border-red-500/20" },
         ].map((stat, i) => (
           <Card key={i} className={`bg-card/50 backdrop-blur border ${stat.border}`}>
             <CardContent className="p-6 flex items-center justify-between">

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, timestamp, integer, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, timestamp, integer, jsonb, boolean, decimal } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -7,6 +7,7 @@ export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  role: text("role").default("admin").notNull(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -16,6 +17,26 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export const technicians = pgTable("technicians", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  specialization: text("specialization"),
+  status: text("status").notNull().default("Available"),
+  jobsCompleted: integer("jobs_completed").default(0).notNull(),
+  rating: integer("rating").default(5),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertTechnicianSchema = createInsertSchema(technicians).omit({ 
+  id: true, 
+  createdAt: true,
+  jobsCompleted: true,
+});
+
+export type InsertTechnician = z.infer<typeof insertTechnicianSchema>;
+export type Technician = typeof technicians.$inferSelect;
 
 export const customers = pgTable("customers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -45,6 +66,8 @@ export const vehicles = pgTable("vehicles", {
   plate: text("plate").notNull().unique(),
   color: text("color").notNull(),
   isHybrid: boolean("is_hybrid").default(false).notNull(),
+  mileage: integer("mileage").default(0),
+  vin: text("vin"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -60,10 +83,14 @@ export const jobs = pgTable("jobs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
   customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  technicianId: varchar("technician_id").references(() => technicians.id),
   status: text("status").notNull().default("Checked In"),
   checkInDate: timestamp("check_in_date").defaultNow().notNull(),
+  estimatedCompletion: timestamp("estimated_completion"),
   completionDate: timestamp("completion_date"),
   notes: text("notes"),
+  priority: text("priority").default("Normal"),
+  progress: integer("progress").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -76,6 +103,24 @@ export const insertJobSchema = createInsertSchema(jobs).omit({
 export type InsertJob = z.infer<typeof insertJobSchema>;
 export type Job = typeof jobs.$inferSelect;
 
+export const jobTimeline = pgTable("job_timeline", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  technicianId: varchar("technician_id").references(() => technicians.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertJobTimelineSchema = createInsertSchema(jobTimeline).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertJobTimeline = z.infer<typeof insertJobTimelineSchema>;
+export type JobTimeline = typeof jobTimeline.$inferSelect;
+
 export const inspections = pgTable("inspections", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   jobId: varchar("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
@@ -83,6 +128,8 @@ export const inspections = pgTable("inspections", {
   inspectionType: text("inspection_type").notNull(),
   data: jsonb("data").notNull(),
   overallScore: integer("overall_score"),
+  technicianId: varchar("technician_id").references(() => technicians.id),
+  signature: text("signature"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -96,12 +143,18 @@ export type Inspection = typeof inspections.$inferSelect;
 
 export const invoices = pgTable("invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invoiceNumber: text("invoice_number").notNull().unique(),
   jobId: varchar("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
   customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  subtotal: integer("subtotal").notNull(),
+  taxRate: integer("tax_rate").default(0),
+  taxAmount: integer("tax_amount").default(0),
+  discount: integer("discount").default(0),
   amount: integer("amount").notNull(),
   status: text("status").notNull().default("Unpaid"),
   items: jsonb("items").notNull(),
+  dueDate: timestamp("due_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   paidAt: timestamp("paid_at"),
 });
@@ -113,3 +166,64 @@ export const insertInvoiceSchema = createInsertSchema(invoices).omit({
 
 export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
 export type Invoice = typeof invoices.$inferSelect;
+
+export const inventory = pgTable("inventory", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  sku: text("sku").notNull().unique(),
+  category: text("category").notNull(),
+  quantity: integer("quantity").notNull().default(0),
+  minQuantity: integer("min_quantity").notNull().default(5),
+  unitPrice: integer("unit_price").notNull(),
+  supplier: text("supplier"),
+  location: text("location"),
+  lastRestocked: timestamp("last_restocked"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertInventorySchema = createInsertSchema(inventory).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertInventory = z.infer<typeof insertInventorySchema>;
+export type Inventory = typeof inventory.$inferSelect;
+
+export const inventoryUsage = pgTable("inventory_usage", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  inventoryId: varchar("inventory_id").notNull().references(() => inventory.id, { onDelete: "cascade" }),
+  jobId: varchar("job_id").references(() => jobs.id),
+  quantity: integer("quantity").notNull(),
+  usageType: text("usage_type").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertInventoryUsageSchema = createInsertSchema(inventoryUsage).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertInventoryUsage = z.infer<typeof insertInventoryUsageSchema>;
+export type InventoryUsage = typeof inventoryUsage.$inferSelect;
+
+export const vehicleStickers = pgTable("vehicle_stickers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  qrCode: text("qr_code").notNull().unique(),
+  healthScore: integer("health_score"),
+  lastInspectionId: varchar("last_inspection_id").references(() => inspections.id),
+  validUntil: timestamp("valid_until"),
+  status: text("status").notNull().default("Active"),
+  certificationFee: integer("certification_fee").default(500),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertVehicleStickerSchema = createInsertSchema(vehicleStickers).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export type InsertVehicleSticker = z.infer<typeof insertVehicleStickerSchema>;
+export type VehicleSticker = typeof vehicleStickers.$inferSelect;

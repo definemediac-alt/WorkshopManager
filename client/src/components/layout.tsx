@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt } from "lucide-react";
+import { LayoutDashboard, ClipboardCheck, FileText, Users, QrCode, Menu, X, Receipt, Package, Clock, BarChart3, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import logo from "@assets/generated_images/modern_automotive_workshop_logo.png";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -12,11 +13,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/" },
+    { icon: Clock, label: "Service Timeline", href: "/service-timeline" },
     { icon: ClipboardCheck, label: "Inspections", href: "/inspections" },
-    { icon: FileText, label: "Estimates", href: "/quotations" }, // Renamed Quotations to Estimates to differentiate
-    { icon: Receipt, label: "Invoices", href: "/invoices" }, // Added Invoices
+    { icon: FileText, label: "Estimates", href: "/quotations" },
+    { icon: Receipt, label: "Invoices", href: "/invoices" },
     { icon: Users, label: "Customers", href: "/customers" },
+    { icon: Wrench, label: "Technicians", href: "/technicians" },
+    { icon: Package, label: "Inventory", href: "/inventory" },
     { icon: QrCode, label: "Sticker Gen", href: "/sticker" },
+    { icon: BarChart3, label: "Reports", href: "/reports" },
   ];
 
   return (
@@ -69,26 +74,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <p className="text-xs text-muted-foreground font-sans">Workshop Manager</p>
           </div>
         </div>
-        <nav className="flex-1 p-4 gap-2 flex flex-col">
-          {navItems.map((item) => (
-            <Link key={item.href} href={item.href}>
-              <div
-                className={cn(
-                  "flex items-center gap-3 px-4 py-3 rounded-md transition-all cursor-pointer group relative overflow-hidden",
-                  location === item.href
-                    ? "bg-primary text-primary-foreground shadow-[0_0_20px_rgba(14,165,233,0.3)]"
-                    : "hover:bg-secondary/50 text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <item.icon className="h-5 w-5 z-10" />
-                <span className="font-medium z-10">{item.label}</span>
-                {location === item.href && (
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent w-1/2 skew-x-12 animate-shimmer" />
-                )}
-              </div>
-            </Link>
-          ))}
-        </nav>
+        <ScrollArea className="flex-1">
+          <nav className="p-4 gap-1 flex flex-col">
+            {navItems.map((item) => (
+              <Link key={item.href} href={item.href}>
+                <div
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-2.5 rounded-md transition-all cursor-pointer group relative overflow-hidden",
+                    location === item.href
+                      ? "bg-primary text-primary-foreground shadow-[0_0_20px_rgba(14,165,233,0.3)]"
+                      : "hover:bg-secondary/50 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <item.icon className="h-4 w-4 z-10" />
+                  <span className="font-medium text-sm z-10">{item.label}</span>
+                  {location === item.href && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent w-1/2 skew-x-12 animate-shimmer" />
+                  )}
+                </div>
+              </Link>
+            ))}
+          </nav>
+        </ScrollArea>
         <div className="p-4 border-t border-border">
           <div className="bg-secondary/30 rounded-lg p-3 text-xs text-muted-foreground text-center">
             v1.0.0 • PWA Ready

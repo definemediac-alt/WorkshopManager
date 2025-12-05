@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema } from "@shared/schema";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -84,6 +84,60 @@ export async function registerRoutes(
     }
     
     res.status(401).json({ error: "Not authenticated" });
+  });
+
+  // Dashboard Stats
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  // Technician Routes
+  app.get("/api/technicians", async (req, res) => {
+    try {
+      const technicians = await storage.getAllTechnicians();
+      res.json(technicians);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch technicians" });
+    }
+  });
+
+  app.get("/api/technicians/:id", async (req, res) => {
+    try {
+      const tech = await storage.getTechnician(req.params.id);
+      if (!tech) {
+        return res.status(404).json({ error: "Technician not found" });
+      }
+      res.json(tech);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch technician" });
+    }
+  });
+
+  app.post("/api/technicians", async (req, res) => {
+    try {
+      const validData = insertTechnicianSchema.parse(req.body);
+      const tech = await storage.createTechnician(validData);
+      res.status(201).json(tech);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create technician" });
+    }
+  });
+
+  app.patch("/api/technicians/:id", async (req, res) => {
+    try {
+      const tech = await storage.updateTechnician(req.params.id, req.body);
+      if (!tech) {
+        return res.status(404).json({ error: "Technician not found" });
+      }
+      res.json(tech);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update technician" });
+    }
   });
 
   // Customer Routes
@@ -188,6 +242,15 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/vehicles/:id/inspections", async (req, res) => {
+    try {
+      const inspections = await storage.getInspectionsByVehicle(req.params.id);
+      res.json(inspections);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inspections" });
+    }
+  });
+
   app.post("/api/vehicles", async (req, res) => {
     try {
       const validData = insertVehicleSchema.parse(req.body);
@@ -220,10 +283,27 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/jobs/:id/timeline", async (req, res) => {
+    try {
+      const timeline = await storage.getJobTimelineByJob(req.params.id);
+      res.json(timeline);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch timeline" });
+    }
+  });
+
   app.post("/api/jobs", async (req, res) => {
     try {
       const validData = insertJobSchema.parse(req.body);
       const job = await storage.createJob(validData);
+      
+      await storage.createJobTimeline({
+        jobId: job.id,
+        status: job.status,
+        title: "Vehicle Checked In",
+        description: "Customer dropped off vehicle for service",
+      });
+      
       res.status(201).json(job);
     } catch (error: any) {
       res.status(400).json({ error: error.message || "Failed to create job" });
@@ -232,13 +312,38 @@ export async function registerRoutes(
 
   app.patch("/api/jobs/:id", async (req, res) => {
     try {
+      const oldJob = await storage.getJob(req.params.id);
       const job = await storage.updateJob(req.params.id, req.body);
       if (!job) {
         return res.status(404).json({ error: "Job not found" });
       }
+      
+      if (oldJob && oldJob.status !== job.status) {
+        await storage.createJobTimeline({
+          jobId: job.id,
+          status: job.status,
+          title: job.status,
+          description: `Status changed to ${job.status}`,
+          technicianId: job.technicianId,
+        });
+      }
+      
       res.json(job);
     } catch (error) {
       res.status(500).json({ error: "Failed to update job" });
+    }
+  });
+
+  app.post("/api/jobs/:id/timeline", async (req, res) => {
+    try {
+      const validData = insertJobTimelineSchema.parse({
+        ...req.body,
+        jobId: req.params.id,
+      });
+      const event = await storage.createJobTimeline(validData);
+      res.status(201).json(event);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create timeline event" });
     }
   });
 
@@ -249,6 +354,18 @@ export async function registerRoutes(
       res.json(inspections);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch inspections" });
+    }
+  });
+
+  app.get("/api/inspections/:id", async (req, res) => {
+    try {
+      const inspection = await storage.getInspection(req.params.id);
+      if (!inspection) {
+        return res.status(404).json({ error: "Inspection not found" });
+      }
+      res.json(inspection);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inspection" });
     }
   });
 
@@ -263,6 +380,24 @@ export async function registerRoutes(
   });
 
   // Invoice Routes
+  app.get("/api/invoices", async (req, res) => {
+    try {
+      const invoices = await storage.getAllInvoices();
+      res.json(invoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  app.get("/api/invoices/next-number", async (req, res) => {
+    try {
+      const number = await storage.getNextInvoiceNumber();
+      res.json({ invoiceNumber: number });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get invoice number" });
+    }
+  });
+
   app.get("/api/invoices/:id", async (req, res) => {
     try {
       const invoice = await storage.getInvoice(req.params.id);
@@ -277,7 +412,11 @@ export async function registerRoutes(
 
   app.post("/api/invoices", async (req, res) => {
     try {
-      const validData = insertInvoiceSchema.parse(req.body);
+      const invoiceNumber = await storage.getNextInvoiceNumber();
+      const validData = insertInvoiceSchema.parse({
+        ...req.body,
+        invoiceNumber,
+      });
       const invoice = await storage.createInvoice(validData);
       res.status(201).json(invoice);
     } catch (error: any) {
@@ -294,6 +433,130 @@ export async function registerRoutes(
       res.json(invoice);
     } catch (error) {
       res.status(500).json({ error: "Failed to update invoice" });
+    }
+  });
+
+  // Inventory Routes
+  app.get("/api/inventory", async (req, res) => {
+    try {
+      const items = await storage.getAllInventory();
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+
+  app.get("/api/inventory/low-stock", async (req, res) => {
+    try {
+      const items = await storage.getLowStockItems();
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch low stock items" });
+    }
+  });
+
+  app.get("/api/inventory/:id", async (req, res) => {
+    try {
+      const item = await storage.getInventoryItem(req.params.id);
+      if (!item) {
+        return res.status(404).json({ error: "Item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch item" });
+    }
+  });
+
+  app.post("/api/inventory", async (req, res) => {
+    try {
+      const validData = insertInventorySchema.parse(req.body);
+      const item = await storage.createInventoryItem(validData);
+      res.status(201).json(item);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create item" });
+    }
+  });
+
+  app.patch("/api/inventory/:id", async (req, res) => {
+    try {
+      const item = await storage.updateInventoryItem(req.params.id, req.body);
+      if (!item) {
+        return res.status(404).json({ error: "Item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update item" });
+    }
+  });
+
+  app.post("/api/inventory/usage", async (req, res) => {
+    try {
+      const validData = insertInventoryUsageSchema.parse(req.body);
+      const usage = await storage.createInventoryUsage(validData);
+      res.status(201).json(usage);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to record usage" });
+    }
+  });
+
+  // Vehicle Sticker Routes
+  app.get("/api/stickers/vehicle/:vehicleId", async (req, res) => {
+    try {
+      const sticker = await storage.getVehicleStickerByVehicle(req.params.vehicleId);
+      if (!sticker) {
+        return res.status(404).json({ error: "Sticker not found" });
+      }
+      res.json(sticker);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sticker" });
+    }
+  });
+
+  app.get("/api/stickers/verify/:qrCode", async (req, res) => {
+    try {
+      const sticker = await storage.getVehicleStickerByQR(req.params.qrCode);
+      if (!sticker) {
+        return res.status(404).json({ error: "Invalid QR code" });
+      }
+      
+      const vehicle = await storage.getVehicle(sticker.vehicleId);
+      const customer = await storage.getCustomer(sticker.customerId);
+      const inspections = await storage.getInspectionsByVehicle(sticker.vehicleId);
+      
+      res.json({
+        sticker,
+        vehicle,
+        customer: { name: customer?.name, phone: customer?.phone },
+        lastInspection: inspections[0] || null,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Verification failed" });
+    }
+  });
+
+  app.post("/api/stickers", async (req, res) => {
+    try {
+      const qrCode = `WP-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const validData = insertVehicleStickerSchema.parse({
+        ...req.body,
+        qrCode,
+      });
+      const sticker = await storage.createVehicleSticker(validData);
+      res.status(201).json(sticker);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create sticker" });
+    }
+  });
+
+  app.patch("/api/stickers/:id", async (req, res) => {
+    try {
+      const sticker = await storage.updateVehicleSticker(req.params.id, req.body);
+      if (!sticker) {
+        return res.status(404).json({ error: "Sticker not found" });
+      }
+      res.json(sticker);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update sticker" });
     }
   });
 

@@ -88,9 +88,14 @@ async function seed() {
     console.log("✓ Created inspection for job");
 
     await storage.createInvoice({
+      invoiceNumber: "INV-2025-0001",
       jobId: job1.id,
       customerId: customer1.id,
       vehicleId: vehicle1.id,
+      subtotal: 12500,
+      taxRate: 0,
+      taxAmount: 0,
+      discount: 0,
       amount: 12500,
       status: "Unpaid",
       items: [

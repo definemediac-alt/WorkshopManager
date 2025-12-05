@@ -1,0 +1,266 @@
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { Package, Search, Plus, AlertTriangle, TrendingDown, RefreshCcw } from "lucide-react";
+
+export default function InventoryPage() {
+  const [search, setSearch] = useState("");
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [restockDialogOpen, setRestockDialogOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<any>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: inventory = [], isLoading } = useQuery({
+    queryKey: ["inventory"],
+    queryFn: api.inventory.getAll,
+  });
+
+  const { data: lowStock = [] } = useQuery({
+    queryKey: ["inventory-low-stock"],
+    queryFn: api.inventory.getLowStock,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: api.inventory.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory"] });
+      toast({ title: "Item Added", description: "Inventory item created successfully" });
+      setAddDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const restockMutation = useMutation({
+    mutationFn: api.inventory.recordUsage,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["inventory-low-stock"] });
+      toast({ title: "Stock Updated", description: "Inventory restocked successfully" });
+      setRestockDialogOpen(false);
+    },
+  });
+
+  const filtered = inventory.filter(item =>
+    item.name.toLowerCase().includes(search.toLowerCase()) ||
+    item.sku.toLowerCase().includes(search.toLowerCase()) ||
+    item.category.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleAddItem = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    createMutation.mutate({
+      name: formData.get("name"),
+      sku: formData.get("sku"),
+      category: formData.get("category"),
+      quantity: parseInt(formData.get("quantity") as string) || 0,
+      minQuantity: parseInt(formData.get("minQuantity") as string) || 5,
+      unitPrice: parseInt(formData.get("unitPrice") as string) || 0,
+      supplier: formData.get("supplier"),
+      location: formData.get("location"),
+    });
+  };
+
+  const handleRestock = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    restockMutation.mutate({
+      inventoryId: selectedItem.id,
+      quantity: parseInt(formData.get("quantity") as string),
+      usageType: "restocked",
+      notes: formData.get("notes"),
+    });
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-display font-bold">Inventory Management</h1>
+          <p className="text-muted-foreground">Track parts, supplies, and consumables</p>
+        </div>
+        <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2">
+              <Plus className="h-4 w-4" /> Add Item
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add New Inventory Item</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleAddItem} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Item Name</Label>
+                  <Input id="name" name="name" required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sku">SKU</Label>
+                  <Input id="sku" name="sku" required />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="category">Category</Label>
+                  <Select name="category" required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Parts">Parts</SelectItem>
+                      <SelectItem value="Fluids">Fluids</SelectItem>
+                      <SelectItem value="Filters">Filters</SelectItem>
+                      <SelectItem value="Electrical">Electrical</SelectItem>
+                      <SelectItem value="Consumables">Consumables</SelectItem>
+                      <SelectItem value="Tools">Tools</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="unitPrice">Unit Price (PKR)</Label>
+                  <Input id="unitPrice" name="unitPrice" type="number" required />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="quantity">Initial Quantity</Label>
+                  <Input id="quantity" name="quantity" type="number" defaultValue="0" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="minQuantity">Min Stock Level</Label>
+                  <Input id="minQuantity" name="minQuantity" type="number" defaultValue="5" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="supplier">Supplier</Label>
+                  <Input id="supplier" name="supplier" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="location">Storage Location</Label>
+                  <Input id="location" name="location" />
+                </div>
+              </div>
+              <Button type="submit" className="w-full" disabled={createMutation.isPending}>
+                {createMutation.isPending ? "Adding..." : "Add Item"}
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {lowStock.length > 0 && (
+        <Card className="border-amber-500/30 bg-amber-500/5">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2 text-amber-500">
+              <AlertTriangle className="h-5 w-5" /> Low Stock Alert
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {lowStock.map(item => (
+                <Badge key={item.id} variant="outline" className="border-amber-500/50 text-amber-400">
+                  {item.name} ({item.quantity} left)
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="relative w-full md:w-96">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search by name, SKU, or category..."
+          className="pl-10 bg-secondary/30"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-12 text-muted-foreground">Loading inventory...</div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((item) => (
+            <Card key={item.id} className={`bg-card/50 border-border/50 ${item.quantity <= item.minQuantity ? 'border-amber-500/30' : ''}`}>
+              <CardContent className="p-6">
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 className="font-bold text-lg">{item.name}</h3>
+                    <p className="text-xs text-muted-foreground font-mono">{item.sku}</p>
+                  </div>
+                  <Badge variant="secondary">{item.category}</Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">In Stock</p>
+                    <p className={`font-bold text-lg ${item.quantity <= item.minQuantity ? 'text-amber-500' : 'text-green-500'}`}>
+                      {item.quantity}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Unit Price</p>
+                    <p className="font-bold">PKR {item.unitPrice.toLocaleString()}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      setSelectedItem(item);
+                      setRestockDialogOpen(true);
+                    }}
+                  >
+                    <RefreshCcw className="h-3 w-3 mr-1" /> Restock
+                  </Button>
+                  <Button variant="secondary" size="sm" className="flex-1">
+                    <TrendingDown className="h-3 w-3 mr-1" /> Use
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={restockDialogOpen} onOpenChange={setRestockDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restock: {selectedItem?.name}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRestock} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Current Stock: {selectedItem?.quantity}</Label>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="restockQty">Quantity to Add</Label>
+              <Input id="restockQty" name="quantity" type="number" required min="1" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="notes">Notes (Optional)</Label>
+              <Input id="notes" name="notes" placeholder="PO number, supplier, etc." />
+            </div>
+            <Button type="submit" className="w-full" disabled={restockMutation.isPending}>
+              {restockMutation.isPending ? "Updating..." : "Update Stock"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
