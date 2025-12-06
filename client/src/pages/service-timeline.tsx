@@ -4,15 +4,22 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
-import { Clock, User, Wrench, CheckCircle, Car, Send, MessageCircle, LogOut, Calendar } from "lucide-react";
+import { Clock, User, Wrench, CheckCircle, Car, Send, MessageCircle, LogOut, Calendar, Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Job, Technician } from "@shared/schema";
+import type { Job, Technician, Customer, Vehicle } from "@shared/schema";
 
 export default function ServiceTimelinePage() {
   const [selectedJobId, setSelectedJobId] = useState<string>("");
+  const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -27,6 +34,17 @@ export default function ServiceTimelinePage() {
     queryFn: api.technicians.getAll,
   });
 
+  const { data: customers = [] } = useQuery({
+    queryKey: ["customers"],
+    queryFn: api.customers.getAll,
+  });
+
+  const { data: customerVehicles = [] } = useQuery({
+    queryKey: ["customer-vehicles", selectedCustomerId],
+    queryFn: () => api.customers.getVehicles(selectedCustomerId),
+    enabled: !!selectedCustomerId,
+  });
+
   const { data: timeline = [] } = useQuery({
     queryKey: ["job-timeline", selectedJobId],
     queryFn: () => api.jobs.getTimeline(selectedJobId),
@@ -38,6 +56,28 @@ export default function ServiceTimelinePage() {
     queryFn: () => api.jobs.getById(selectedJobId),
     enabled: !!selectedJobId,
   });
+
+  const createJobMutation = useMutation({
+    mutationFn: (data: { customerId: string; vehicleId: string; status: string }) => 
+      api.jobs.create(data),
+    onSuccess: (newJob: Job) => {
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      setCheckInDialogOpen(false);
+      setSelectedCustomerId("");
+      setSelectedVehicleId("");
+      setCustomerSearch("");
+      setSelectedJobId(newJob.id);
+      toast({ title: "Vehicle Checked In", description: "Job created successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to check in vehicle", variant: "destructive" });
+    }
+  });
+
+  const filteredCustomers = customers.filter(c => 
+    c.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
+    c.phone.includes(customerSearch)
+  );
 
   const updateJobMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => api.jobs.update(id, data),
@@ -104,7 +144,160 @@ export default function ServiceTimelinePage() {
           <h1 className="text-3xl font-display font-bold">{t("timeline.title")}</h1>
           <p className="text-muted-foreground">{t("timeline.subtitle")}</p>
         </div>
+        <Button 
+          size="lg" 
+          className="gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg"
+          onClick={() => setCheckInDialogOpen(true)}
+          data-testid="btn-checkin-vehicle"
+        >
+          <Plus className="h-5 w-5" />
+          Check In Vehicle
+        </Button>
       </div>
+
+      {/* Check In Vehicle Dialog */}
+      <Dialog open={checkInDialogOpen} onOpenChange={(open) => {
+        setCheckInDialogOpen(open);
+        if (!open) {
+          setSelectedCustomerId("");
+          setSelectedVehicleId("");
+          setCustomerSearch("");
+        }
+      }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Car className="h-5 w-5 text-green-500" />
+              Check In Vehicle
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Step 1: Select Customer */}
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <User className="h-4 w-4" />
+                Step 1: Select Customer
+              </Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search customer by name or phone..."
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  className="pl-10"
+                  data-testid="input-search-customer-checkin"
+                />
+              </div>
+              
+              {customerSearch && (
+                <div className="max-h-40 overflow-y-auto border border-border rounded-lg divide-y divide-border">
+                  {filteredCustomers.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-3">No customers found</p>
+                  ) : (
+                    filteredCustomers.slice(0, 5).map((customer) => (
+                      <div
+                        key={customer.id}
+                        className={`p-3 cursor-pointer hover:bg-primary/5 transition-colors ${
+                          selectedCustomerId === customer.id ? 'bg-primary/10 border-l-2 border-primary' : ''
+                        }`}
+                        onClick={() => {
+                          setSelectedCustomerId(customer.id);
+                          setSelectedVehicleId("");
+                          setCustomerSearch(customer.name);
+                        }}
+                        data-testid={`select-customer-${customer.id}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
+                            {customer.name.charAt(0)}
+                          </div>
+                          <div>
+                            <p className="font-medium text-sm">{customer.name}</p>
+                            <p className="text-xs text-muted-foreground">{customer.phone}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              
+              {selectedCustomerId && (
+                <Badge className="bg-green-500/20 text-green-600 border-green-500/30">
+                  <CheckCircle className="h-3 w-3 mr-1" />
+                  Customer Selected
+                </Badge>
+              )}
+            </div>
+            
+            {/* Step 2: Select Vehicle */}
+            {selectedCustomerId && (
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Car className="h-4 w-4" />
+                  Step 2: Select Vehicle
+                </Label>
+                
+                {customerVehicles.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-3 bg-secondary/30 rounded-lg">
+                    No vehicles found for this customer
+                  </p>
+                ) : (
+                  <div className="grid gap-2">
+                    {customerVehicles.map((vehicle) => (
+                      <div
+                        key={vehicle.id}
+                        className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+                          selectedVehicleId === vehicle.id 
+                            ? 'border-green-500 bg-green-500/10' 
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                        onClick={() => setSelectedVehicleId(vehicle.id)}
+                        data-testid={`select-vehicle-${vehicle.id}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <Car className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="font-medium">{vehicle.make} {vehicle.model}</p>
+                              <p className="text-xs text-muted-foreground">{vehicle.plate} • {vehicle.year} • {vehicle.color || 'N/A'}</p>
+                            </div>
+                          </div>
+                          {selectedVehicleId === vehicle.id && (
+                            <CheckCircle className="h-5 w-5 text-green-500" />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCheckInDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              className="bg-green-600 hover:bg-green-700 gap-2"
+              disabled={!selectedCustomerId || !selectedVehicleId || createJobMutation.isPending}
+              onClick={() => {
+                createJobMutation.mutate({
+                  customerId: selectedCustomerId,
+                  vehicleId: selectedVehicleId,
+                  status: "Checked In"
+                });
+              }}
+              data-testid="btn-confirm-checkin"
+            >
+              <CheckCircle className="h-4 w-4" />
+              {createJobMutation.isPending ? "Checking In..." : "Check In Vehicle"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-1">
