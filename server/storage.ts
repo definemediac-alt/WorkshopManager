@@ -41,6 +41,14 @@ import {
   type InsertCustomerQrProfile,
   type VehicleAccessRequest,
   type InsertVehicleAccessRequest,
+  type FaqCategory,
+  type InsertFaqCategory,
+  type FaqItem,
+  type InsertFaqItem,
+  type ChatSession,
+  type InsertChatSession,
+  type ChatMessage,
+  type InsertChatMessage,
   users,
   customers,
   vehicles,
@@ -61,7 +69,11 @@ import {
   careTipsSubscriptions,
   careTipsSentLog,
   customerQrProfiles,
-  vehicleAccessRequests
+  vehicleAccessRequests,
+  faqCategories,
+  faqItems,
+  chatSessions,
+  chatMessages
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, gte, sql } from "drizzle-orm";
@@ -243,6 +255,37 @@ export interface IStorage {
       latestInspection?: { date: string; overallScore: number; type: string };
     }>;
   } | null>;
+
+  // FAQ Categories
+  getFaqCategory(id: string): Promise<FaqCategory | undefined>;
+  getAllFaqCategories(): Promise<FaqCategory[]>;
+  getActiveFaqCategories(): Promise<FaqCategory[]>;
+  createFaqCategory(category: InsertFaqCategory): Promise<FaqCategory>;
+  updateFaqCategory(id: string, data: Partial<InsertFaqCategory>): Promise<FaqCategory | undefined>;
+  deleteFaqCategory(id: string): Promise<void>;
+
+  // FAQ Items
+  getFaqItem(id: string): Promise<FaqItem | undefined>;
+  getAllFaqItems(): Promise<FaqItem[]>;
+  getActiveFaqItems(): Promise<FaqItem[]>;
+  getFaqItemsByCategory(categoryId: string): Promise<FaqItem[]>;
+  searchFaqItems(query: string): Promise<FaqItem[]>;
+  createFaqItem(item: InsertFaqItem): Promise<FaqItem>;
+  updateFaqItem(id: string, data: Partial<InsertFaqItem>): Promise<FaqItem | undefined>;
+  deleteFaqItem(id: string): Promise<void>;
+  incrementFaqHelpful(id: string, helpful: boolean): Promise<FaqItem | undefined>;
+
+  // Chat Sessions
+  getChatSession(id: string): Promise<ChatSession | undefined>;
+  getChatSessionByToken(token: string): Promise<ChatSession | undefined>;
+  getChatSessionsByCustomer(customerId: string): Promise<ChatSession[]>;
+  createChatSession(session: InsertChatSession): Promise<ChatSession>;
+  endChatSession(id: string): Promise<ChatSession | undefined>;
+  incrementSessionMessageCount(id: string): Promise<ChatSession | undefined>;
+
+  // Chat Messages
+  getChatMessagesBySession(sessionId: string): Promise<ChatMessage[]>;
+  createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
 }
 
 export class DbStorage implements IStorage {
@@ -1250,6 +1293,169 @@ export class DbStorage implements IStorage {
       customer: { name: customer.name, publicId: profile.publicId },
       vehicles: vehicleData
     };
+  }
+
+  // FAQ Categories
+  async getFaqCategory(id: string): Promise<FaqCategory | undefined> {
+    const [category] = await db.select().from(faqCategories).where(eq(faqCategories.id, id));
+    return category;
+  }
+
+  async getAllFaqCategories(): Promise<FaqCategory[]> {
+    return await db.select().from(faqCategories).orderBy(faqCategories.order);
+  }
+
+  async getActiveFaqCategories(): Promise<FaqCategory[]> {
+    return await db.select().from(faqCategories)
+      .where(eq(faqCategories.isActive, true))
+      .orderBy(faqCategories.order);
+  }
+
+  async createFaqCategory(category: InsertFaqCategory): Promise<FaqCategory> {
+    const [created] = await db.insert(faqCategories).values(category).returning();
+    return created;
+  }
+
+  async updateFaqCategory(id: string, data: Partial<InsertFaqCategory>): Promise<FaqCategory | undefined> {
+    const [updated] = await db.update(faqCategories)
+      .set(data)
+      .where(eq(faqCategories.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFaqCategory(id: string): Promise<void> {
+    await db.delete(faqCategories).where(eq(faqCategories.id, id));
+  }
+
+  // FAQ Items
+  async getFaqItem(id: string): Promise<FaqItem | undefined> {
+    const [item] = await db.select().from(faqItems).where(eq(faqItems.id, id));
+    return item;
+  }
+
+  async getAllFaqItems(): Promise<FaqItem[]> {
+    return await db.select().from(faqItems).orderBy(faqItems.order);
+  }
+
+  async getActiveFaqItems(): Promise<FaqItem[]> {
+    return await db.select().from(faqItems)
+      .where(eq(faqItems.isActive, true))
+      .orderBy(faqItems.order);
+  }
+
+  async getFaqItemsByCategory(categoryId: string): Promise<FaqItem[]> {
+    return await db.select().from(faqItems)
+      .where(and(eq(faqItems.categoryId, categoryId), eq(faqItems.isActive, true)))
+      .orderBy(faqItems.order);
+  }
+
+  async searchFaqItems(query: string): Promise<FaqItem[]> {
+    const lowerQuery = query.toLowerCase();
+    const allItems = await this.getActiveFaqItems();
+    
+    // Search by keywords, question, and answer
+    return allItems.filter(item => {
+      const questionMatch = item.question.toLowerCase().includes(lowerQuery);
+      const answerMatch = item.answer.toLowerCase().includes(lowerQuery);
+      const keywordMatch = item.keywords?.some(k => k.toLowerCase().includes(lowerQuery) || lowerQuery.includes(k.toLowerCase()));
+      return questionMatch || answerMatch || keywordMatch;
+    }).sort((a, b) => {
+      // Prioritize keyword matches
+      const aKeywordMatch = a.keywords?.some(k => lowerQuery.includes(k.toLowerCase()));
+      const bKeywordMatch = b.keywords?.some(k => lowerQuery.includes(k.toLowerCase()));
+      if (aKeywordMatch && !bKeywordMatch) return -1;
+      if (!aKeywordMatch && bKeywordMatch) return 1;
+      return 0;
+    });
+  }
+
+  async createFaqItem(item: InsertFaqItem): Promise<FaqItem> {
+    const [created] = await db.insert(faqItems).values(item).returning();
+    return created;
+  }
+
+  async updateFaqItem(id: string, data: Partial<InsertFaqItem>): Promise<FaqItem | undefined> {
+    const [updated] = await db.update(faqItems)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(faqItems.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFaqItem(id: string): Promise<void> {
+    await db.delete(faqItems).where(eq(faqItems.id, id));
+  }
+
+  async incrementFaqHelpful(id: string, helpful: boolean): Promise<FaqItem | undefined> {
+    const item = await this.getFaqItem(id);
+    if (!item) return undefined;
+
+    const updates = helpful 
+      ? { helpfulCount: item.helpfulCount + 1 }
+      : { notHelpfulCount: item.notHelpfulCount + 1 };
+
+    const [updated] = await db.update(faqItems)
+      .set(updates)
+      .where(eq(faqItems.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Chat Sessions
+  async getChatSession(id: string): Promise<ChatSession | undefined> {
+    const [session] = await db.select().from(chatSessions).where(eq(chatSessions.id, id));
+    return session;
+  }
+
+  async getChatSessionByToken(token: string): Promise<ChatSession | undefined> {
+    const [session] = await db.select().from(chatSessions)
+      .where(eq(chatSessions.sessionToken, token));
+    return session;
+  }
+
+  async getChatSessionsByCustomer(customerId: string): Promise<ChatSession[]> {
+    return await db.select().from(chatSessions)
+      .where(eq(chatSessions.customerId, customerId))
+      .orderBy(desc(chatSessions.startedAt));
+  }
+
+  async createChatSession(session: InsertChatSession): Promise<ChatSession> {
+    const [created] = await db.insert(chatSessions).values(session).returning();
+    return created;
+  }
+
+  async endChatSession(id: string): Promise<ChatSession | undefined> {
+    const [updated] = await db.update(chatSessions)
+      .set({ isActive: false, endedAt: new Date() })
+      .where(eq(chatSessions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async incrementSessionMessageCount(id: string): Promise<ChatSession | undefined> {
+    const session = await this.getChatSession(id);
+    if (!session) return undefined;
+
+    const [updated] = await db.update(chatSessions)
+      .set({ messageCount: session.messageCount + 1 })
+      .where(eq(chatSessions.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Chat Messages
+  async getChatMessagesBySession(sessionId: string): Promise<ChatMessage[]> {
+    return await db.select().from(chatMessages)
+      .where(eq(chatMessages.sessionId, sessionId))
+      .orderBy(chatMessages.createdAt);
+  }
+
+  async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
+    const [created] = await db.insert(chatMessages).values(message).returning();
+    // Increment session message count
+    await this.incrementSessionMessageCount(message.sessionId);
+    return created;
   }
 }
 

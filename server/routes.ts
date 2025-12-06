@@ -1,9 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema, insertLoyaltyRewardSchema, type CareTipsSubscription } from "@shared/schema";
+import { insertCustomerSchema, insertVehicleSchema, insertJobSchema, insertInspectionSchema, insertInvoiceSchema, insertTechnicianSchema, insertInventorySchema, insertInventoryUsageSchema, insertVehicleStickerSchema, insertJobTimelineSchema, insertServiceReminderSchema, insertJobFollowupSchema, insertCertificateRequestSchema, insertExpectedInquirySchema, insertLoyaltyRewardSchema, insertFaqCategorySchema, insertFaqItemSchema, type CareTipsSubscription } from "@shared/schema";
 import bcrypt from "bcrypt";
 import { notificationService } from "./websocket";
+import crypto from "crypto";
 
 export async function registerRoutes(
   httpServer: Server,
