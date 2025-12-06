@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Activity, Wrench, CheckCircle, Clock, AlertTriangle, QrCode, Search, ArrowRight, Send, History } from "lucide-react";
+import { Activity, Wrench, CheckCircle, Clock, AlertTriangle, QrCode, Search, ArrowRight, Send, History, Camera, Keyboard, Video, VideoOff } from "lucide-react";
 import { Link } from "wouter";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
@@ -20,9 +21,62 @@ export default function Dashboard() {
   const [activeVehicles, setActiveVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
   const [currentJob, setCurrentJob] = useState<Job | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [scanTab, setScanTab] = useState<"camera" | "manual">("camera");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
+
+  // Start camera when dialog opens with camera tab
+  const startCamera = async () => {
+    try {
+      setCameraError(null);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" }
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+      setCameraActive(true);
+    } catch (error: any) {
+      console.error("Camera error:", error);
+      setCameraError(error.message || "Unable to access camera");
+      setCameraActive(false);
+    }
+  };
+
+  // Stop camera
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  };
+
+  // Handle dialog close
+  useEffect(() => {
+    if (!scanMode) {
+      stopCamera();
+    }
+  }, [scanMode]);
+
+  // Handle tab change
+  useEffect(() => {
+    if (scanMode && scanTab === "camera") {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+  }, [scanMode, scanTab]);
 
   const { data: customers = [] } = useQuery({
     queryKey: ["customers"],
@@ -146,25 +200,140 @@ export default function Dashboard() {
               <QrCode className="h-5 w-5" /> {t('dashboard.scanQR')}
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-w-md">
              <DialogHeader>
-               <DialogTitle>{t('dashboard.scanQR')}</DialogTitle>
+               <DialogTitle className="flex items-center gap-2">
+                 <QrCode className="h-5 w-5 text-primary" />
+                 {t('dashboard.scanQR')}
+               </DialogTitle>
              </DialogHeader>
-             <div className="flex flex-col items-center justify-center py-8 space-y-4">
-                <div className="w-64 h-64 border-2 border-dashed border-primary/50 rounded-xl flex items-center justify-center bg-secondary/10 relative overflow-hidden">
-                   <div className="absolute inset-0 bg-gradient-to-b from-primary/20 to-transparent h-1/2 animate-[scan_2s_ease-in-out_infinite]"></div>
-                   <QrCode className="h-32 w-32 opacity-20" />
-                   <p className="text-sm text-muted-foreground absolute bottom-4">{t('dashboard.pointCamera')}</p>
-                </div>
-                <div className="flex w-full gap-2">
-                   <Input 
-                     placeholder={t('dashboard.orEnterManually')} 
-                     value={scannedId}
-                     onChange={(e) => setScannedId(e.target.value)}
-                   />
-                   <Button onClick={handleScan}>{t('common.search')}</Button>
-                </div>
-             </div>
+             
+             <Tabs value={scanTab} onValueChange={(v) => setScanTab(v as "camera" | "manual")} className="w-full">
+               <TabsList className="grid w-full grid-cols-2">
+                 <TabsTrigger value="camera" className="gap-2">
+                   <Camera className="h-4 w-4" />
+                   Camera Scan
+                 </TabsTrigger>
+                 <TabsTrigger value="manual" className="gap-2">
+                   <Keyboard className="h-4 w-4" />
+                   Manual Entry
+                 </TabsTrigger>
+               </TabsList>
+               
+               <TabsContent value="camera" className="mt-4">
+                 <div className="flex flex-col items-center justify-center space-y-4">
+                   <div className="w-full aspect-square max-w-[280px] border-2 border-primary/50 rounded-xl overflow-hidden bg-black relative">
+                     {cameraActive ? (
+                       <>
+                         <video 
+                           ref={videoRef}
+                           className="w-full h-full object-cover"
+                           autoPlay
+                           playsInline
+                           muted
+                         />
+                         <div className="absolute inset-0 pointer-events-none">
+                           <div className="absolute inset-4 border-2 border-white/50 rounded-lg"></div>
+                           <div className="absolute inset-0 bg-gradient-to-b from-primary/30 to-transparent h-1/3 animate-[scan_2s_ease-in-out_infinite]"></div>
+                         </div>
+                         <div className="absolute bottom-3 left-0 right-0 text-center">
+                           <Badge className="bg-green-500/90 text-white">
+                             <Video className="h-3 w-3 mr-1" />
+                             Camera Active
+                           </Badge>
+                         </div>
+                       </>
+                     ) : cameraError ? (
+                       <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
+                         <VideoOff className="h-12 w-12 text-destructive mb-2" />
+                         <p className="text-sm text-destructive font-medium">Camera Access Failed</p>
+                         <p className="text-xs text-muted-foreground mt-1">{cameraError}</p>
+                         <Button 
+                           variant="outline" 
+                           size="sm" 
+                           className="mt-3"
+                           onClick={startCamera}
+                         >
+                           Try Again
+                         </Button>
+                       </div>
+                     ) : (
+                       <div className="w-full h-full flex flex-col items-center justify-center">
+                         <Camera className="h-12 w-12 text-muted-foreground mb-2 animate-pulse" />
+                         <p className="text-sm text-muted-foreground">Starting camera...</p>
+                       </div>
+                     )}
+                   </div>
+                   
+                   <div className="text-center space-y-2">
+                     <p className="text-sm text-muted-foreground">
+                       Point camera at customer's QR code to scan
+                     </p>
+                     <p className="text-xs text-muted-foreground">
+                       Or enter the customer ID manually using the "Manual Entry" tab
+                     </p>
+                   </div>
+                   
+                   {/* Quick manual input below camera */}
+                   <div className="w-full pt-2 border-t border-border">
+                     <p className="text-xs text-muted-foreground mb-2 text-center">Quick search by ID or plate</p>
+                     <div className="flex w-full gap-2">
+                       <Input 
+                         placeholder="Enter Customer ID or Plate #" 
+                         value={scannedId}
+                         onChange={(e) => setScannedId(e.target.value)}
+                         onKeyDown={(e) => e.key === 'Enter' && handleScan()}
+                         data-testid="input-scan-id-camera"
+                       />
+                       <Button onClick={handleScan} data-testid="btn-search-camera">
+                         <Search className="h-4 w-4" />
+                       </Button>
+                     </div>
+                   </div>
+                 </div>
+               </TabsContent>
+               
+               <TabsContent value="manual" className="mt-4">
+                 <div className="flex flex-col items-center justify-center py-4 space-y-4">
+                   <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+                     <Keyboard className="h-10 w-10 text-primary" />
+                   </div>
+                   
+                   <div className="text-center space-y-1">
+                     <h3 className="font-semibold">Enter Customer Details</h3>
+                     <p className="text-sm text-muted-foreground">
+                       Type the customer ID, QR token, or vehicle plate number
+                     </p>
+                   </div>
+                   
+                   <div className="w-full space-y-3">
+                     <Input 
+                       placeholder="Customer ID (e.g., NA-0001)" 
+                       value={scannedId}
+                       onChange={(e) => setScannedId(e.target.value)}
+                       onKeyDown={(e) => e.key === 'Enter' && handleScan()}
+                       className="text-center text-lg h-12"
+                       data-testid="input-scan-id-manual"
+                     />
+                     <Button 
+                       className="w-full h-12 text-lg gap-2" 
+                       onClick={handleScan}
+                       data-testid="btn-search-manual"
+                     >
+                       <Search className="h-5 w-5" />
+                       Search Customer
+                     </Button>
+                   </div>
+                   
+                   <div className="bg-secondary/30 p-3 rounded-lg w-full">
+                     <p className="text-xs text-muted-foreground text-center">
+                       <strong>Tip:</strong> You can search by Customer ID (NA-0001), 
+                       QR Token, or Vehicle Plate Number (ABC-1234)
+                     </p>
+                   </div>
+                 </div>
+               </TabsContent>
+             </Tabs>
           </DialogContent>
         </Dialog>
       </div>
