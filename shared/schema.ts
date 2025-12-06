@@ -509,3 +509,88 @@ export const insertVehicleAccessRequestSchema = createInsertSchema(vehicleAccess
 
 export type InsertVehicleAccessRequest = z.infer<typeof insertVehicleAccessRequestSchema>;
 export type VehicleAccessRequest = typeof vehicleAccessRequests.$inferSelect;
+
+// FAQ Categories for Chatbot
+export const faqCategories = pgTable("faq_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  nameUrdu: text("name_urdu"),
+  icon: text("icon").default("HelpCircle"),
+  order: integer("order").default(0).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertFaqCategorySchema = createInsertSchema(faqCategories).omit({ 
+  id: true, 
+  createdAt: true,
+});
+
+export type InsertFaqCategory = z.infer<typeof insertFaqCategorySchema>;
+export type FaqCategory = typeof faqCategories.$inferSelect;
+
+// FAQ Items for Chatbot
+export const faqItems = pgTable("faq_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").references(() => faqCategories.id, { onDelete: "set null" }),
+  question: text("question").notNull(),
+  questionUrdu: text("question_urdu"),
+  answer: text("answer").notNull(),
+  answerUrdu: text("answer_urdu"),
+  keywords: text("keywords").array(), // Keywords for matching
+  order: integer("order").default(0).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  helpfulCount: integer("helpful_count").default(0).notNull(),
+  notHelpfulCount: integer("not_helpful_count").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertFaqItemSchema = createInsertSchema(faqItems).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true,
+  helpfulCount: true,
+  notHelpfulCount: true,
+});
+
+export type InsertFaqItem = z.infer<typeof insertFaqItemSchema>;
+export type FaqItem = typeof faqItems.$inferSelect;
+
+// Chat Sessions for tracking conversations
+export const chatSessions = pgTable("chat_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  sessionToken: text("session_token").notNull().unique(),
+  isActive: boolean("is_active").default(true).notNull(),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  endedAt: timestamp("ended_at"),
+  messageCount: integer("message_count").default(0).notNull(),
+});
+
+export const insertChatSessionSchema = createInsertSchema(chatSessions).omit({ 
+  id: true, 
+  startedAt: true,
+  messageCount: true,
+});
+
+export type InsertChatSession = z.infer<typeof insertChatSessionSchema>;
+export type ChatSession = typeof chatSessions.$inferSelect;
+
+// Chat Messages
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: varchar("session_id").notNull().references(() => chatSessions.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(), // "user" or "bot"
+  message: text("message").notNull(),
+  faqItemId: varchar("faq_item_id").references(() => faqItems.id, { onDelete: "set null" }), // If response was from FAQ
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ 
+  id: true, 
+  createdAt: true,
+});
+
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+export type ChatMessage = typeof chatMessages.$inferSelect;
