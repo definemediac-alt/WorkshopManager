@@ -45,6 +45,11 @@ export const inspectionCategories = [
   { name: "Suspension & Steering", weight: 1.1 },
   { name: "Brakes & Tires", weight: 1.3 },
   { name: "Body & Exterior", weight: 0.8 },
+  { name: "Body Paint - Front Side", weight: 0.7 },
+  { name: "Body Paint - Rear Side", weight: 0.7 },
+  { name: "Body Paint - Left Side", weight: 0.7 },
+  { name: "Body Paint - Right Side", weight: 0.7 },
+  { name: "Body Paint - Roof/Top", weight: 0.6 },
   { name: "Interior & AC", weight: 0.7 },
 ];
 

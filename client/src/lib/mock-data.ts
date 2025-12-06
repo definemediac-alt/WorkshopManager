@@ -167,7 +167,6 @@ export const inspectionCategories = [
   {
     name: "Body & Exterior",
     items: [
-      "Paint Condition / Scratches", 
       "Windshield & Wipers", 
       "Bumper Alignment", 
       "Door Locks & Hinges", 
@@ -175,6 +174,81 @@ export const inspectionCategories = [
       "Undercarriage / Rust",
       "Logos / Monograms (Missing)",
       "Mud Flaps",
+      "Others"
+    ]
+  },
+  {
+    name: "Body Paint - Front Side",
+    items: [
+      "Front Bumper Paint",
+      "Front Bumper Scratches/Dents",
+      "Hood/Bonnet Paint Condition",
+      "Hood/Bonnet Scratches/Dents",
+      "Front Grille Condition",
+      "Headlight Covers (Yellowing/Cracks)",
+      "Front Fender Left Paint",
+      "Front Fender Right Paint",
+      "Windshield Chips/Cracks",
+      "Others"
+    ]
+  },
+  {
+    name: "Body Paint - Rear Side",
+    items: [
+      "Rear Bumper Paint",
+      "Rear Bumper Scratches/Dents",
+      "Trunk/Boot Lid Paint",
+      "Trunk/Boot Lid Scratches/Dents",
+      "Tail Light Covers Condition",
+      "Rear Fender Left Paint",
+      "Rear Fender Right Paint",
+      "Rear Windshield Condition",
+      "Exhaust Area Rust/Damage",
+      "Others"
+    ]
+  },
+  {
+    name: "Body Paint - Left Side",
+    items: [
+      "Left Front Door Paint",
+      "Left Front Door Scratches/Dents",
+      "Left Rear Door Paint",
+      "Left Rear Door Scratches/Dents",
+      "Left Quarter Panel Paint",
+      "Left Quarter Panel Dents",
+      "Left Side Skirt Condition",
+      "Left Mirror Housing Paint",
+      "Left Door Handles Condition",
+      "Left Window Trim/Rubber",
+      "Others"
+    ]
+  },
+  {
+    name: "Body Paint - Right Side",
+    items: [
+      "Right Front Door Paint",
+      "Right Front Door Scratches/Dents",
+      "Right Rear Door Paint",
+      "Right Rear Door Scratches/Dents",
+      "Right Quarter Panel Paint",
+      "Right Quarter Panel Dents",
+      "Right Side Skirt Condition",
+      "Right Mirror Housing Paint",
+      "Right Door Handles Condition",
+      "Right Window Trim/Rubber",
+      "Others"
+    ]
+  },
+  {
+    name: "Body Paint - Roof/Top",
+    items: [
+      "Roof Paint Condition",
+      "Roof Scratches/Dents",
+      "Sunroof/Moonroof Condition",
+      "Sunroof Seal/Leakage",
+      "Roof Rails Condition",
+      "Antenna Condition",
+      "Roof Lining (Interior)",
       "Others"
     ]
   },
